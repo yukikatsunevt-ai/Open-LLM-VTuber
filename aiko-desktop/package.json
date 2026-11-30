@@ -1,12 +1,12 @@
 {
   "name": "aiko-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Aiko AI VTuber streaming co-host for Windows",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win nsis"
+    "build:win": "node --check main.cjs && electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -27,7 +27,9 @@
       "package.json"
     ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "Aiko-Setup-${version}.${ext}"
     },
     "nsis": {
