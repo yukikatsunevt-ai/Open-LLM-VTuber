@@ -7,7 +7,7 @@ const https = require("node:https");
 const APP_VERSION = app.getVersion();
 const BACKEND_DIR = path.join(app.getPath("userData"), "backend");
 const BACKEND_ZIP = path.join(app.getPath("userData"), "backend-v1.2.1.zip");
-const BACKEND_URL = "https://github.com/Open-LLM-VTuber/Open-LLM-VTuber/releases/download/v1.2.1/Open-LLM-VTuber-v1.2.1-en.zip";
+const BACKEND_URL = "https://github.com/Open-LLM-VTuber/Open-LLM-VTuber/releases/download/v1.2.1/v1.2.1_Open-LLM-VTuber-v1.2.1-en.zip";
 const AIKO_PROFILE_URL = "https://raw.githubusercontent.com/yukikatsunevt-ai/Open-LLM-VTuber/aiko/initial-customization/characters/aiko.yaml";
 const BACKEND_PORT = 12393;
 
