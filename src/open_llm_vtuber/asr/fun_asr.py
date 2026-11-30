@@ -1,12 +1,13 @@
 import io
 import os
 import re
-import torch
+
 import numpy as np
 import soundfile as sf
+import torch
 from funasr import AutoModel
+
 from .asr_interface import ASRInterface
-from typing import Optional
 
 # Try to import modelscope for local cache detection
 try:
@@ -71,7 +72,7 @@ class VoiceRecognition(ASRInterface):
         self.use_itn = use_itn
         self.language = language
 
-    def _get_final_model_input(self, alias_or_id: Optional[str]) -> Optional[str]:
+    def _get_final_model_input(self, alias_or_id: str | None) -> str | None:
         """
         Process model input function:
         1. Check mapping table to get canonical ModelScope ID.

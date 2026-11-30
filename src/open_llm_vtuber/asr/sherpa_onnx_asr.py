@@ -1,10 +1,12 @@
 import os
+
 import numpy as np
+import onnxruntime
 import sherpa_onnx
 from loguru import logger
+
 from .asr_interface import ASRInterface
-from .utils import download_and_extract, check_and_extract_local_file
-import onnxruntime
+from .utils import check_and_extract_local_file, download_and_extract
 
 
 class VoiceRecognition(ASRInterface):

@@ -4,14 +4,15 @@ compatible endpoints for language generation where the language model is not
 trained using a ChatML format.
 """
 
-import requests
 import json
+from collections.abc import AsyncIterator
+from typing import Any
+
+import requests
 from jinja2 import Template
 from loguru import logger
-from typing import AsyncIterator, List, Dict, Any
 
 from .stateless_llm_interface import StatelessLLMInterface
-
 
 TEMPLATES = {
     "LLAMA3": {
@@ -119,7 +120,7 @@ class AsyncLLMWithTemplate(StatelessLLMInterface):
         )
 
     async def chat_completion(
-        self, messages: List[Dict[str, Any]], system: str = None
+        self, messages: list[dict[str, Any]], system: str = None
     ) -> AsyncIterator[str]:
         """
         Generates a chat completion using the OpenAI API asynchronously.
@@ -141,7 +142,7 @@ class AsyncLLMWithTemplate(StatelessLLMInterface):
         stream = None
         try:
             # If system prompt is provided, add it to the messages
-            messages_with_system: List[Dict[str, Any]] = messages
+            messages_with_system: list[dict[str, Any]] = messages
             if system:
                 messages_with_system = [
                     {"role": "system", "content": system},
@@ -152,7 +153,7 @@ class AsyncLLMWithTemplate(StatelessLLMInterface):
                 bos_token=bos_token,
                 add_generation_prompt=True,
             )
-            data: Dict = {
+            data: dict = {
                 "stream": True,
                 "temperature": self.temperature,
                 "prompt": prompt,
@@ -190,6 +191,6 @@ class AsyncLLMWithTemplate(StatelessLLMInterface):
         return line
 
     def _process_line(self, line):
-        if not (("stop" in line) and (line["stop"])):
+        if not (line.get("stop")):
             token = line["content"]
             return token

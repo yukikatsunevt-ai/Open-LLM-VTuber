@@ -2,8 +2,8 @@
 import os
 from pathlib import Path
 
-from loguru import logger
 from elevenlabs.client import ElevenLabs
+from loguru import logger
 
 from .tts_interface import TTSInterface
 
@@ -109,8 +109,7 @@ class TTSEngine(TTSInterface):
 
             # Write the audio data to file
             with open(speech_file_path, "wb") as f:
-                for chunk in audio:
-                    f.write(chunk)
+                f.writelines(audio)
 
             logger.info(
                 f"Successfully generated audio file via ElevenLabs: {speech_file_path}"

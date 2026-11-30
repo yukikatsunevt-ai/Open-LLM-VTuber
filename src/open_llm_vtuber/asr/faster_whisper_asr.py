@@ -1,5 +1,6 @@
 import numpy as np
 from faster_whisper import WhisperModel
+
 from .asr_interface import ASRInterface
 
 

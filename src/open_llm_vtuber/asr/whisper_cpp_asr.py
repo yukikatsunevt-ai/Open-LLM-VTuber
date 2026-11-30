@@ -1,7 +1,7 @@
-from pywhispercpp.model import Model
-
 import numpy as np
 from loguru import logger
+from pywhispercpp.model import Model
+
 from .asr_interface import ASRInterface
 
 

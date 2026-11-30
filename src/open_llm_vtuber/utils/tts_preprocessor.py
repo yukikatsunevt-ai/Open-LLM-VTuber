@@ -1,6 +1,8 @@
 import re
 import unicodedata
+
 from loguru import logger
+
 from ..translate.translate_interface import TranslateInterface
 
 

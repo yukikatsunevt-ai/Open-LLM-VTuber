@@ -1,4 +1,5 @@
 import json
+
 import chardet
 from loguru import logger
 

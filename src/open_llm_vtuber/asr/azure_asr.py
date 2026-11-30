@@ -1,12 +1,14 @@
-import os
-from typing import Callable
-import numpy as np
-from loguru import logger
-import azure.cognitiveservices.speech as speechsdk
-from .asr_interface import ASRInterface
-import soundfile as sf
-import uuid
 import asyncio
+import os
+import uuid
+from collections.abc import Callable
+
+import azure.cognitiveservices.speech as speechsdk
+import numpy as np
+import soundfile as sf
+from loguru import logger
+
+from .asr_interface import ASRInterface
 
 CACHE_DIR = "cache"
 
