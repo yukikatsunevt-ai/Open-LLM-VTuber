@@ -127,12 +127,12 @@ class TTSEngine(TTSInterface):
         elif speech_synthesis_result.reason == speechsdk.ResultReason.Canceled:
             cancellation_details = speech_synthesis_result.cancellation_details
             logger.info(f"Speech synthesis canceled: {cancellation_details.reason}")
-            if cancellation_details.reason == speechsdk.CancellationReason.Error:
-                if cancellation_details.error_details:
-                    logger.error(f"Error details: {cancellation_details.error_details}")
-                    logger.error(
-                        "Did you set the speech resource key and region values?"
-                    )
+            if (
+                cancellation_details.reason == speechsdk.CancellationReason.Error
+                and cancellation_details.error_details
+            ):
+                logger.error(f"Error details: {cancellation_details.error_details}")
+                logger.error("Did you set the speech resource key and region values?")
 
 
 if __name__ == "__main__":

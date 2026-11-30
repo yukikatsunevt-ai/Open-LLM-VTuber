@@ -113,6 +113,6 @@ class TTSEngine(TTSInterface):
             logger.info(f"Generated audio file: {file_name}")
             return file_name
 
-        except Exception as e:
-            logger.critical(f"Error: Piper TTS unable to generate audio: {e}")
+        except Exception:
+            logger.exception("Error: Piper TTS unable to generate audio")
             return None

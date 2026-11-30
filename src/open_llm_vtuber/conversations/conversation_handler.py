@@ -43,8 +43,8 @@ async def handle_conversation_trigger(
             else:
                 logger.warning("Proactive speak prompt not configured, using default")
                 user_input = "Please say something."
-        except Exception as e:
-            logger.error(f"Error loading proactive speak prompt: {e}")
+        except Exception:
+            logger.exception("Error loading proactive speak prompt")
             user_input = "Please say something."
 
         # Add metadata to indicate this is a proactive speak request
@@ -124,8 +124,8 @@ async def handle_individual_interrupt(
 
         try:
             context.agent_engine.handle_interrupt(heard_response)
-        except Exception as e:
-            logger.error(f"Error handling interrupt: {e}")
+        except Exception:
+            logger.exception("Error handling interrupt")
 
         if context.history_uid:
             store_message(
@@ -202,8 +202,8 @@ async def handle_group_interrupt(
                         role="system",
                         content="[Interrupted by user]",
                     )
-                except Exception as e:
-                    logger.error(f"Error handling interrupt for {member_uid}: {e}")
+                except Exception:
+                    logger.exception(f"Error handling interrupt for {member_uid}")
 
     await broadcast_to_group(
         list(group.members),

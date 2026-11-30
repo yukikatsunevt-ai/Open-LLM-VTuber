@@ -49,8 +49,8 @@ def _load_file_content(file_path: str) -> str:
                 return raw_data.decode(detected_encoding)
             except UnicodeDecodeError:
                 pass
-    except Exception as e:
-        logger.error(f"Error detecting encoding for {file_path}: {e}")
+    except Exception:
+        logger.exception(f"Error detecting encoding for {file_path}")
 
     raise UnicodeError(f"Failed to decode {file_path} with any encoding")
 

@@ -64,12 +64,11 @@ class to_v_1_2_1:
 
             upgraded = copy.deepcopy(model)
 
-            if name in upgrades:
-                if name == "mao_pro":
-                    upgraded["url"] = (
-                        "/live2d-models/mao_pro/runtime/mao_pro.model3.json"
-                    )
-                    upgraded["kScale"] = 0.5
+            if name in upgrades and name == "mao_pro":
+                upgraded["url"] = (
+                    "/live2d-models/mao_pro/runtime/mao_pro.model3.json"
+                )
+                upgraded["kScale"] = 0.5
 
             new_models.append(upgraded)
 
@@ -110,7 +109,7 @@ class to_v_1_2_1:
                 )  # Auto formatting with '
 
         except Exception as e:
-            raise RuntimeError(f"Failed to upgrade conf.yaml: {e}")
+            raise RuntimeError(f"Failed to upgrade conf.yaml: {e}") from e
 
     def _migrate_field(self, config_section: dict, field_name: str):
         if field_name in config_section:

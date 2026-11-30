@@ -54,8 +54,8 @@ class TTSEngine(TTSInterface):
                     )
                 ))
 
-        except Exception as e:
-            logger.critical(f"\nError: Fish TTS API fail to generate audio: {e}")
+        except Exception:
+            logger.exception("\nError: Fish TTS API fail to generate audio")
             return None
 
         return file_name

@@ -134,7 +134,6 @@ class I18nMixin(BaseModel):
             The options for the field, which can be a list or a dictionary, or None if no options are defined.
         """
         field = cls.model_fields.get(field_name)
-        if field:
-            if hasattr(field, "options"):
-                return field.options
+        if field and hasattr(field, "options"):
+            return field.options
         return None

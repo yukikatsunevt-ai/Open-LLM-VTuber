@@ -70,9 +70,9 @@ class ToolAdapter:
                     ):  # Ensure entry exists even on error
                         servers_info[server_name] = {}
                     continue  # Continue to next server
-                except Exception as e:
-                    logger.error(
-                        f"MC: Unexpected error for server '{server_name}': {e}"
+                except Exception:
+                    logger.exception(
+                        f"MC: Unexpected error for server '{server_name}'"
                     )
                     if server_name not in servers_info:
                         servers_info[server_name] = {}

@@ -349,11 +349,24 @@ async function repairConfiguration() {
 
 }
 
+function updateBundledBackend() {
+  if (!app.isPackaged) return;
+  const source = path.join(process.resourcesPath, "backend-source");
+  const stamp = path.join(BACKEND_DIR, ".aiko-backend-version");
+  if (fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === APP_VERSION) return;
+  for (const directory of ["src", "prompts", "upgrade_codes", "scripts"]) {
+    fs.cpSync(path.join(source, directory), path.join(BACKEND_DIR, directory), { recursive: true });
+  }
+  fs.copyFileSync(path.join(source, "run_server.py"), path.join(BACKEND_DIR, "run_server.py"));
+  fs.writeFileSync(stamp, APP_VERSION);
+}
+
 async function startBackend() {
   if (backendProcess && !backendProcess.killed) return;
   const uv = await findUv();
   if (!uv) throw new Error("uv is missing. Please run setup again.");
   await checkBackendPort();
+  updateBundledBackend();
   await ensureLocalAI();
   send("setup-progress", { label: "Preparing Aiko's local voice", percent: 99 });
   await repairConfiguration();

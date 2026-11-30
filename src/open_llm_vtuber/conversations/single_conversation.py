@@ -124,7 +124,7 @@ async def process_single_conversation(
 
         except Exception as e:
             logger.exception(
-                f"Error processing agent response stream: {e}"
+                "Error processing agent response stream"
             )  # Log with stack trace
             await websocket_send(
                 json.dumps(

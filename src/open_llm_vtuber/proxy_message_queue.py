@@ -127,8 +127,8 @@ class ProxyMessageQueue:
                         )
                         break
 
-        except Exception as e:
-            logger.error(f"Error in message consumer loop: {e}")
+        except Exception:
+            logger.exception("Error in message consumer loop")
         finally:
             self._running = False
             logger.debug("Message consumer task ended")
@@ -149,8 +149,8 @@ class ProxyMessageQueue:
                 await self._forward_func(message, sender_id)
             else:
                 logger.warning("No forward function available to process message")
-        except Exception as e:
-            logger.error(f"Error forwarding message: {e}")
+        except Exception:
+            logger.exception("Error forwarding message")
             # If forwarding fails, mark conversation as inactive to allow next message
             self._conversation_active = False
 

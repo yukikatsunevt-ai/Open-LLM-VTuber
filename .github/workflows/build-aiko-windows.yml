@@ -52,6 +52,20 @@ jobs:
           & (Join-Path $venv 'Scripts/python.exe') -I -c "import sys; assert sys.version_info[:2] == (3, 10)"
           if ($LASTEXITCODE -ne 0) { throw 'The test environment did not launch' }
 
+      - name: Stage cleaned backend source
+        shell: pwsh
+        run: |
+          $target = Join-Path $PWD 'runtime/backend-source'
+          New-Item -ItemType Directory -Force $target | Out-Null
+          $archive = Join-Path $env:RUNNER_TEMP 'aiko-backend-source.tar'
+          git -C .. archive --output $archive HEAD src prompts upgrade_codes scripts run_server.py
+          if ($LASTEXITCODE -ne 0) { throw 'Could not archive the backend source' }
+          tar -xf $archive -C $target
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage the backend source' }
+          python -m compileall -q $target
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled backend failed Python 3.10 compilation' }
+          Get-ChildItem $target -Directory -Filter __pycache__ -Recurse | Remove-Item -Recurse -Force
+
       - name: Install desktop dependencies
         run: npm install
 
@@ -66,6 +80,10 @@ jobs:
         run: |
           & '.\release\win-unpacked\resources\python310\python.exe' -I -c "import ssl, sys; assert sys.version_info[:2] == (3, 10)"
           if ($LASTEXITCODE -ne 0) { throw 'The packaged Python runtime failed to launch' }
+          $source = '.\release\win-unpacked\resources\backend-source'
+          if (!(Test-Path (Join-Path $source 'run_server.py'))) { throw 'Packaged backend is missing' }
+          & '.\release\win-unpacked\resources\python310\python.exe' -I -m compileall -q $source
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged backend failed Python 3.10 compilation' }
 
       - name: Upload installer
         uses: actions/upload-artifact@v6

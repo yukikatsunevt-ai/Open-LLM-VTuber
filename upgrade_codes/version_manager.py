@@ -64,7 +64,7 @@ class VersionUpgradeManager:
             )
             return current_version
 
-        from_version, to_version, module = task
+        _from_version, to_version, module = task
         self.logger.info(
             self.log_texts["upgrading_path"].format(
                 from_version=current_version, to_version=to_version
@@ -90,7 +90,7 @@ class VersionUpgradeManager:
                 )
             else:
                 self.logger.info(self.log_texts["already_latest"])
-        except Exception as e:
-            self.logger.error(self.log_texts["upgrade_error"].format(error=e))
+        except Exception:
+            self.logger.exception(self.log_texts["upgrade_error"].format(error=""))
 
         return upgraded_version

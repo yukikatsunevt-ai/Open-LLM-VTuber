@@ -65,7 +65,7 @@ class TTSEngine(TTSInterface):
         except Exception as e:
             logger.critical(f"Failed to initialize ElevenLabs client: {e}")
             self.client = None
-            raise e
+            raise
 
     def generate_audio(
         self, text: str, file_name_no_ext: str | None = None
@@ -125,7 +125,7 @@ class TTSEngine(TTSInterface):
                     logger.error(
                         f"Could not remove incomplete file {speech_file_path}: {rm_err}"
                     )
-            raise e
+            raise
 
         return str(speech_file_path)
 

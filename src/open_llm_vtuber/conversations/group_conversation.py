@@ -129,7 +129,7 @@ async def process_group_conversation(
                     metadata=current_metadata,
                 )
             except Exception as e:
-                logger.error(f"Error in group member turn: {e}")
+                logger.exception("Error in group member turn")
                 await handle_member_error(
                     broadcast_func, group_members, f"Error in conversation: {e!s}"
                 )
@@ -383,7 +383,7 @@ async def process_member_response(
                 )
 
     except Exception as e:
-        logger.exception(f"Error processing group member response stream: {e}")
+        logger.exception("Error processing group member response stream")
         await current_ws_send(
             json.dumps(
                 {"type": "error", "message": f"Error processing response: {e!s}"}

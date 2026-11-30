@@ -1,6 +1,6 @@
 {
   "name": "aiko-desktop",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "Aiko AI VTuber streaming co-host for Windows",
   "main": "main.cjs",
@@ -45,6 +45,10 @@
       {
         "from": "runtime/python310",
         "to": "python310"
+      },
+      {
+        "from": "runtime/backend-source",
+        "to": "backend-source"
       }
     ]
   }

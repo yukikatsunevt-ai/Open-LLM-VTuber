@@ -144,8 +144,8 @@ class ToolExecutor:
                     logger.error(
                         "Failed to decode arguments JSON in prompt mode tool call"
                     )
-                except Exception as e:
-                    logger.error(f"Error processing prompt mode tool dict: {e}")
+                except Exception:
+                    logger.exception("Error processing prompt mode tool dict")
             else:
                 logger.warning("Skipping invalid tool structure in prompt mode JSON")
         return parsed_tools
@@ -367,12 +367,12 @@ class ToolExecutor:
                                     logger.info(f"    {key}: {log_value}")
 
             except (ValueError, RuntimeError, ConnectionError) as e:
-                logger.exception(f"Error executing tool '{tool_name}': {e}")
+                logger.exception(f"Error executing tool '{tool_name}'")
                 text_content = f"Error executing tool '{tool_name}': {e}"
                 content_items = [{"type": "error", "text": text_content}]
                 is_error = True
             except Exception as e:
-                logger.exception(f"Unexpected error executing tool '{tool_name}': {e}")
+                logger.exception(f"Unexpected error executing tool '{tool_name}'")
                 text_content = f"Unexpected error executing tool '{tool_name}': {e}"
                 content_items = [{"type": "error", "text": text_content}]
                 is_error = True

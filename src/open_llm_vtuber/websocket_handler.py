@@ -2,7 +2,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from enum import Enum
-from typing import TypedDict
+from typing import ClassVar, TypedDict
 
 import numpy as np
 from fastapi import WebSocket, WebSocketDisconnect
@@ -34,17 +34,17 @@ from .utils.stream_audio import prepare_audio_payload
 class MessageType(Enum):
     """Enum for WebSocket message types"""
 
-    GROUP = ["add-client-to-group", "remove-client-from-group"]
-    HISTORY = [
+    GROUP: ClassVar[list[str]] = ["add-client-to-group", "remove-client-from-group"]
+    HISTORY: ClassVar[list[str]] = [
         "fetch-history-list",
         "fetch-and-set-history",
         "create-new-history",
         "delete-history",
     ]
-    CONVERSATION = ["mic-audio-end", "text-input", "ai-speak-signal"]
-    CONFIG = ["fetch-configs", "switch-config"]
-    CONTROL = ["interrupt-signal", "audio-play-start"]
-    DATA = ["mic-audio-data"]
+    CONVERSATION: ClassVar[list[str]] = ["mic-audio-end", "text-input", "ai-speak-signal"]
+    CONFIG: ClassVar[list[str]] = ["fetch-configs", "switch-config"]
+    CONTROL: ClassVar[list[str]] = ["interrupt-signal", "audio-play-start"]
+    DATA: ClassVar[list[str]] = ["mic-audio-data"]
 
 
 class WSMessage(TypedDict, total=False):
@@ -225,7 +225,7 @@ class WebSocketHandler:
                     logger.error("Invalid JSON received")
                     continue
                 except Exception as e:
-                    logger.error(f"Error processing message: {e}")
+                    logger.exception("Error processing message")
                     await websocket.send_text(
                         json.dumps({"type": "error", "message": str(e)})
                     )
@@ -333,7 +333,7 @@ class WebSocketHandler:
         message_handler.cleanup_client(client_uid)
 
     async def broadcast_to_group(
-        self, group_members: list[str], message: dict, exclude_uid: str = None
+        self, group_members: list[str], message: dict, exclude_uid: str | None = None
     ) -> None:
         """Broadcasts a message to group members"""
         await broadcast_to_group(
@@ -610,5 +610,5 @@ class WebSocketHandler:
         """Handle heartbeat messages from clients"""
         try:
             await websocket.send_json({"type": "heartbeat-ack"})
-        except Exception as e:
-            logger.error(f"Error sending heartbeat acknowledgment: {e}")
+        except Exception:
+            logger.exception("Error sending heartbeat acknowledgment")

@@ -81,11 +81,11 @@ class ProxyHandler:
                     logger.info("Connection lost, attempting to reconnect...")
                     try:
                         await self.connect_to_server()
-                    except Exception as e:
-                        logger.error(f"Reconnection failed: {e}")
+                    except Exception:
+                        logger.exception("Reconnection failed")
                         await asyncio.sleep(5)  # Wait before retry
-            except Exception as e:
-                logger.error(f"Error in connection maintenance: {e}")
+            except Exception:
+                logger.exception("Error in connection maintenance")
                 self.connected = False
                 await asyncio.sleep(5)
 
@@ -113,8 +113,8 @@ class ProxyHandler:
             try:
                 init_request = {"type": "request-init-config", "client_id": client_id}
                 await self.forward_to_server(init_request, client_id)
-            except Exception as e:
-                logger.error(f"Failed to request initialization: {e}")
+            except Exception:
+                logger.exception("Failed to request initialization")
 
         try:
             # Handle messages from this client
@@ -140,8 +140,8 @@ class ProxyHandler:
 
         except WebSocketDisconnect:
             await self.handle_client_disconnect(client_id)
-        except Exception as e:
-            logger.error(f"Error handling client connection: {e}")
+        except Exception:
+            logger.exception("Error handling client connection")
             await self.handle_client_disconnect(client_id)
 
     async def handle_client_disconnect(self, client_id: str):
@@ -238,11 +238,11 @@ class ProxyHandler:
                         break
                     elif msg.type == aiohttp.WSMsgType.CLOSED:
                         break
-                except Exception as e:
-                    logger.error(f"Error processing server message: {e}")
+                except Exception:
+                    logger.exception("Error processing server message")
                     await asyncio.sleep(1)
-        except Exception as e:
-            logger.error(f"Error forwarding server messages: {e}")
+        except Exception:
+            logger.exception("Error forwarding server messages")
         finally:
             self.connected = False
             self.message_queue.conversation_active = False
@@ -285,8 +285,8 @@ class ProxyHandler:
 
             try:
                 await websocket.send_json(message)
-            except Exception as e:
-                logger.error(f"Error sending to client {client_id}: {e}")
+            except Exception:
+                logger.exception(f"Error sending to client {client_id}")
                 disconnected_clients.append(client_id)
 
         # Clean up disconnected clients

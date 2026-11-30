@@ -47,8 +47,8 @@ async def main():
     except ImportError as e:
         logger.error(f"Failed to import required modules: {e}")
         logger.error("Make sure you have installed blivedm with: pip install blivedm")
-    except Exception as e:
-        logger.error(f"Error starting BiliBili Live client: {e}")
+    except Exception:
+        logger.exception("Error starting BiliBili Live client")
         import traceback
 
         logger.debug(traceback.format_exc())

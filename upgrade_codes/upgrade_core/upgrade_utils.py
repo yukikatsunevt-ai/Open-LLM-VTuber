@@ -34,14 +34,14 @@ class UpgradeUtility:
                 False,
                 f"Command failed with error code {e.returncode}\nError: {e.stderr}",
             )
-        except Exception as e:
-            return False, f"Unexpected error: {e!s}"
+        except (OSError, ValueError) as e:
+            return False, f"Could not run command: {e!s}"
 
     def check_git_installed(self):
         """Check if Git is installed"""
         command = "where git" if sys.platform == "win32" else "which git"
         try:
-            result = subprocess.run(command, shell=True, capture_output=True, text=True)
+            result = subprocess.run(command, shell=True, capture_output=True, text=True, check=False)
             return result.returncode == 0
         except subprocess.SubprocessError:
             return False
@@ -141,9 +141,9 @@ class UpgradeUtility:
                             ).format(item=item)
                         )
                 return False
-        except Exception as e:
+        except Exception:
             msg = self.texts_compare.get(
                 "compare_error", "[ERROR] {name} comparison error: {error}"
             )
-            self.logger.error(msg.format(name=name, error=e))
+            self.logger.exception(msg.format(name=name, error=""))
             return False

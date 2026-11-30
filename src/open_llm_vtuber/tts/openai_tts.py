@@ -58,8 +58,8 @@ class TTSEngine(TTSInterface):
             logger.info(
                 f"OpenAI-compatible TTS Engine initialized, targeting endpoint: {base_url}"
             )
-        except Exception as e:
-            logger.critical(f"Failed to initialize OpenAI client: {e}")
+        except Exception:
+            logger.exception("Failed to initialize OpenAI client")
             self.client = None  # Ensure client is None if init fails
 
     def generate_audio(self, text, file_name_no_ext=None, speed=1.0):
@@ -103,8 +103,8 @@ class TTSEngine(TTSInterface):
                 f"Successfully generated audio file via compatible endpoint: {speech_file_path}"
             )
 
-        except Exception as e:
-            logger.critical(f"Error: OpenAI TTS unable to generate audio: {e}")
+        except Exception:
+            logger.exception("Error: OpenAI TTS unable to generate audio")
             # Clean up potentially incomplete file
             if speech_file_path.exists():
                 try:

@@ -50,7 +50,7 @@ def read_yaml(config_path: str) -> dict[str, Any]:
         return yaml.safe_load(content)
     except yaml.YAMLError as e:
         logger.critical(f"Error parsing YAML file: {e}")
-        raise e
+        raise
 
 
 def validate_config(config_data: dict) -> Config:
@@ -72,7 +72,7 @@ def validate_config(config_data: dict) -> Config:
         logger.critical(f"Error validating configuration: {e}")
         logger.error("Configuration data:")
         logger.error(config_data)
-        raise e
+        raise
 
 
 def load_text_file_with_guess_encoding(file_path: str) -> str | None:
@@ -100,8 +100,8 @@ def load_text_file_with_guess_encoding(file_path: str) -> str | None:
         detected = chardet.detect(raw_data)
         if detected["encoding"]:
             return raw_data.decode(detected["encoding"])
-    except Exception as e:
-        logger.error(f"Error detecting encoding for config file {file_path}: {e}")
+    except Exception:
+        logger.exception(f"Error detecting encoding for config file {file_path}")
     return None
 
 

@@ -22,7 +22,7 @@ class UpgradeManager:
     def check_user_config_exists(self):
         if not os.path.exists(USER_CONF):
             print(self.texts[self.lang]["no_config_fatal"])
-            exit(1)
+            sys.exit(1)
 
     def _configure_logger(self):
         logger.remove()

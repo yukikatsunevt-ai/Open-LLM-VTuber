@@ -38,9 +38,12 @@ class CommentSynchronizer:
                 for key in default_node:
                     if key in user_node:
                         current_path = f"{path}.{key}" if path else key
-                        if hasattr(default_node, "ca") and hasattr(user_node, "ca"):
-                            if key in default_node.ca.items:
-                                user_node.ca.items[key] = default_node.ca.items[key]
+                        if (
+                            hasattr(default_node, "ca")
+                            and hasattr(user_node, "ca")
+                            and key in default_node.ca.items
+                        ):
+                            user_node.ca.items[key] = default_node.ca.items[key]
                         sync_comments(default_node[key], user_node[key], current_path)
 
             sync_comments(default_tree, user_tree)
@@ -52,5 +55,5 @@ class CommentSynchronizer:
                 self.yaml.dump(user_tree, f)
 
             self.logger.info(self.texts_compare["comment_sync_success"])
-        except Exception as e:
-            self.logger.error(self.texts_compare["comment_sync_error"].format(error=e))
+        except Exception:
+            self.logger.exception(self.texts_compare["comment_sync_error"].format(error=""))

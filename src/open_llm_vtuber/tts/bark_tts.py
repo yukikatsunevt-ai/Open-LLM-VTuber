@@ -58,13 +58,6 @@ class TTSEngine(TTSInterface):
 
         end_time = time.time()
         execution_time = end_time - start_time
-        logger.info(
-            "Execution time:",
-            execution_time,
-            "seconds",
-            "\n",
-            execution_time / 60,
-            "minutes",
-        )
+        logger.info(f"Execution time: {execution_time} seconds ({execution_time / 60} minutes)")
 
         return file_name

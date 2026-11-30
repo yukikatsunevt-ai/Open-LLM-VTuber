@@ -1,6 +1,7 @@
 import json
 import os
 from datetime import datetime
+from typing import Annotated
 from uuid import uuid4
 
 import numpy as np
@@ -141,7 +142,7 @@ def init_webtool_routes(default_context_cache: ServiceContext) -> APIRouter:
         )
 
     @router.post("/asr")
-    async def transcribe_audio(file: UploadFile = File(...)):
+    async def transcribe_audio(file: Annotated[UploadFile, File()]):
         """
         Endpoint for transcribing audio using the ASR engine
         """
@@ -190,8 +191,8 @@ def init_webtool_routes(default_context_cache: ServiceContext) -> APIRouter:
                 status_code=400,
                 media_type="application/json",
             )
-        except Exception as e:
-            logger.error(f"Error during transcription: {e}")
+        except Exception:
+            logger.exception("Error during transcription")
             return Response(
                 content=json.dumps(
                     {"error": "Internal server error during transcription"}
@@ -244,13 +245,13 @@ def init_webtool_routes(default_context_cache: ServiceContext) -> APIRouter:
                     await websocket.send_json({"status": "complete"})
 
                 except Exception as e:
-                    logger.error(f"Error generating TTS: {e}")
+                    logger.exception("Error generating TTS")
                     await websocket.send_json({"status": "error", "message": str(e)})
 
         except WebSocketDisconnect:
             logger.info("TTS WebSocket client disconnected")
-        except Exception as e:
-            logger.error(f"Error in TTS WebSocket connection: {e}")
+        except Exception:
+            logger.exception("Error in TTS WebSocket connection")
             await websocket.close()
 
     return router

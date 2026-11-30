@@ -154,8 +154,8 @@ def check_and_extract_local_file(url: str, output_dir: str) -> Path | None:
             logger.success(f"Extracted archive to the path: {extracted_dir}")
             os.remove(compressed_path)  # Remove the compressed file
             return extracted_dir
-        except Exception as e:
-            logger.error(f"Fail to extract file: {e!s}")
+        except Exception:
+            logger.exception("Fail to extract file")
             return None
 
     logger.warning(f"Local file not found or not a tar.bz2 archive: {compressed_path}")

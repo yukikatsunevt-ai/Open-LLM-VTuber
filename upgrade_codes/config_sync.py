@@ -20,9 +20,11 @@ from upgrade_codes.upgrade_core.constants import (
 from upgrade_codes.upgrade_core.upgrade_utils import UpgradeUtility
 from upgrade_codes.version_manager import VersionUpgradeManager
 
+_LOGGER = logging.getLogger(__name__)
+
 
 class ConfigSynchronizer:
-    def __init__(self, lang="en", logger=logging.getLogger(__name__)):
+    def __init__(self, lang="en", logger=_LOGGER):
         self.lang = lang
         self.texts = TEXTS[lang]
         self.default_path = ZH_DEFAULT_CONF if lang == "zh" else EN_DEFAULT_CONF
@@ -116,8 +118,8 @@ class ConfigSynchronizer:
                     self.logger.info(f"  - {key}")
             else:
                 self.logger.info(self.texts["merged_config_none"])
-        except Exception as e:
-            self.logger.error(self.texts["merge_failed"].format(error=e))
+        except Exception:
+            self.logger.exception(self.texts["merge_failed"].format(error=""))
 
     def merge_configs(self):
         user_config = self.yaml.load(load_text_file_with_guess_encoding(self.user_path))
@@ -306,10 +308,10 @@ class ConfigSynchronizer:
                     self.texts["backup_used_version"].format(backup_version=raw_version)
                 )
                 return raw_version
-        except Exception as e:
-            self.logger.warning(
+        except Exception:
+            self.logger.exception(
                 self.texts["backup_read_error"].format(
-                    version=fallback_version, error=e
+                    version=fallback_version, error=""
                 )
             )
             return fallback_version

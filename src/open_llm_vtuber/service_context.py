@@ -145,9 +145,9 @@ class ServiceContext:
                 )
                 logger.info("ToolManager initialized with dynamically fetched tools.")
 
-            except Exception as e:
-                logger.error(
-                    f"Failed during dynamic MCP tool construction: {e}", exc_info=True
+            except Exception:
+                logger.exception(
+                    "Failed during dynamic MCP tool construction"
                 )
                 # Ensure dependent components are not created if construction fails
                 self.tool_manager = None
@@ -210,8 +210,8 @@ class ServiceContext:
         translate_engine: TranslateInterface | None,
         mcp_server_registery: ServerRegistry | None = None,
         tool_adapter: ToolAdapter | None = None,
-        send_text: Callable = None,
-        client_uid: str = None,
+        send_text: Callable | None = None,
+        client_uid: str | None = None,
     ) -> None:
         """
         Load the ServiceContext with the reference of the provided instances.
@@ -315,8 +315,8 @@ class ServiceContext:
         try:
             self.live2d_model = Live2dModel(live2d_model_name)
             self.character_config.live2d_model_name = live2d_model_name
-        except Exception as e:
-            logger.critical(f"Error initializing Live2D: {e}")
+        except Exception:
+            logger.exception("Error initializing Live2D")
             logger.critical("Try to proceed without Live2D...")
 
     def init_asr(self, asr_config: ASRConfig) -> None:
@@ -555,7 +555,7 @@ class ServiceContext:
                     }
                 )
             )
-            raise e
+            raise
 
 
 def deep_merge(dict1, dict2):

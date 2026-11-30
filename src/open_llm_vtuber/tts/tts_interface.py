@@ -55,8 +55,8 @@ class TTSInterface(metaclass=abc.ABCMeta):
         try:
             logger.debug(f"Removing file {filepath}") if verbose else None
             os.remove(filepath)
-        except Exception as e:
-            logger.error(f"Failed to remove file {filepath}: {e}")
+        except Exception:
+            logger.exception(f"Failed to remove file {filepath}")
 
     def generate_cache_file_name(self, file_name_no_ext=None, file_extension="wav"):
         """

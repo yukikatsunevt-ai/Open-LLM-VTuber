@@ -83,8 +83,8 @@ def create_new_history(conf_uid: str) -> str:
         ]
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(initial_data, f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        logger.error(f"Failed to create new history file: {e}")
+    except Exception:
+        logger.exception("Failed to create new history file")
         return ""
 
     logger.debug(f"Created new history file with empty metadata: {filepath}")
@@ -125,7 +125,7 @@ def store_message(
             with open(filepath, "r", encoding="utf-8") as f:
                 history_data = json.load(f)
         except Exception:
-            logger.error(f"Failed to load history file: {filepath}")
+            logger.exception(f"Failed to load history file: {filepath}")
 
     now_str = datetime.now().isoformat(timespec="seconds")
     new_item = {
@@ -162,8 +162,8 @@ def get_metadata(conf_uid: str, history_uid: str) -> dict:
 
         if history_data and history_data[0]["role"] == "metadata":
             return history_data[0]
-    except Exception as e:
-        logger.error(f"Failed to get metadata: {e}")
+    except Exception:
+        logger.exception("Failed to get metadata")
     return {}
 
 
@@ -201,8 +201,8 @@ def update_metadate(conf_uid: str, history_uid: str, metadata: dict) -> bool:
 
         logger.debug(f"Updated metadata for history {history_uid}")
         return True
-    except Exception as e:
-        logger.error(f"Failed to set metadata: {e}")
+    except Exception:
+        logger.exception("Failed to set metadata")
     return False
 
 
@@ -226,7 +226,7 @@ def get_history(conf_uid: str, history_uid: str) -> list[HistoryMessage]:
             history_data = json.load(f)
             # Filter out metadata
             return [msg for msg in history_data if msg["role"] != "metadata"]
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError):
         return []
 
 
@@ -242,8 +242,8 @@ def delete_history(conf_uid: str, history_uid: str) -> bool:
             os.remove(filepath)
             logger.debug(f"Successfully deleted history file: {filepath}")
             return True
-    except Exception as e:
-        logger.error(f"Failed to delete history file: {e}")
+    except Exception:
+        logger.exception("Failed to delete history file")
     return False
 
 
@@ -285,8 +285,8 @@ def get_history_list(conf_uid: str) -> list[dict]:
                         ),
                     }
                     histories.append(history_info)
-            except Exception as e:
-                logger.error(f"Error reading history file {filename}: {e}")
+            except Exception:
+                logger.exception(f"Error reading history file {filename}")
                 continue
 
         # Clean up empty histories if there are other non-empty ones
@@ -295,16 +295,16 @@ def get_history_list(conf_uid: str) -> list[dict]:
                 try:
                     os.remove(os.path.join(conf_dir, f"{uid}.json"))
                     logger.info(f"Removed empty history file: {uid}")
-                except Exception as e:
-                    logger.error(f"Failed to remove empty history file {uid}: {e}")
+                except Exception:
+                    logger.exception(f"Failed to remove empty history file {uid}")
 
         histories.sort(
             key=lambda x: x["timestamp"] if x["timestamp"] else "", reverse=True
         )
         return histories
 
-    except Exception as e:
-        logger.error(f"Error listing histories: {e}")
+    except Exception:
+        logger.exception("Error listing histories")
         return []
 
 
@@ -346,8 +346,8 @@ def modify_latest_message(
         logger.debug(f"Successfully modified latest {role} message")
         return True
 
-    except Exception as e:
-        logger.error(f"Failed to modify latest message: {e}")
+    except Exception:
+        logger.exception("Failed to modify latest message")
         return False
 
 
@@ -369,6 +369,6 @@ def rename_history_file(
                 f"Renamed history file from {old_history_uid} to {new_history_uid}"
             )
             return True
-    except Exception as e:
-        logger.error(f"Failed to rename history file: {e}")
+    except Exception:
+        logger.exception("Failed to rename history file")
     return False

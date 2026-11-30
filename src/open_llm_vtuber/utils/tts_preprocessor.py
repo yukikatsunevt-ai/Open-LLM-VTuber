@@ -35,37 +35,37 @@ def tts_filter(
     if ignore_asterisks:
         try:
             text = filter_asterisks(text)
-        except Exception as e:
-            logger.warning(f"Error ignoring asterisks: {e}")
+        except Exception:
+            logger.exception("Error ignoring asterisks")
             logger.warning(f"Text: {text}")
             logger.warning("Skipping...")
 
     if ignore_brackets:
         try:
             text = filter_brackets(text)
-        except Exception as e:
-            logger.warning(f"Error ignoring brackets: {e}")
+        except Exception:
+            logger.exception("Error ignoring brackets")
             logger.warning(f"Text: {text}")
             logger.warning("Skipping...")
     if ignore_parentheses:
         try:
             text = filter_parentheses(text)
-        except Exception as e:
-            logger.warning(f"Error ignoring parentheses: {e}")
+        except Exception:
+            logger.exception("Error ignoring parentheses")
             logger.warning(f"Text: {text}")
             logger.warning("Skipping...")
     if ignore_angle_brackets:
         try:
             text = filter_angle_brackets(text)
-        except Exception as e:
-            logger.warning(f"Error ignoring angle brackets: {e}")
+        except Exception:
+            logger.exception("Error ignoring angle brackets")
             logger.warning(f"Text: {text}")
             logger.warning("Skipping...")
     if remove_special_char:
         try:
             text = remove_special_characters(text)
-        except Exception as e:
-            logger.warning(f"Error removing special characters: {e}")
+        except Exception:
+            logger.exception("Error removing special characters")
             logger.warning(f"Text: {text}")
             logger.warning("Skipping...")
     if translator:
@@ -73,8 +73,8 @@ def tts_filter(
             logger.info("Translating...")
             text = translator.translate(text)
             logger.info(f"Translated: {text}")
-        except Exception as e:
-            logger.critical(f"Error translating: {e}")
+        except Exception:
+            logger.exception("Error translating")
             logger.critical(f"Text: {text}")
             logger.warning("Skipping...")
 
@@ -97,10 +97,7 @@ def remove_special_characters(text: str) -> str:
     def is_valid_char(char: str) -> bool:
         category = unicodedata.category(char)
         return (
-            category.startswith("L")
-            or category.startswith("N")
-            or category.startswith("P")
-            or char.isspace()
+            category.startswith(("L", "N", "P")) or char.isspace()
         )
 
     filtered_text = "".join(char for char in normalized_text if is_valid_char(char))

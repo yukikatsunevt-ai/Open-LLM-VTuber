@@ -6,6 +6,7 @@ import numpy as np
 import soundfile as sf
 import torch
 from funasr import AutoModel
+from loguru import logger
 
 from .asr_interface import ASRInterface
 
@@ -44,8 +45,8 @@ class VoiceRecognition(ASRInterface):
         language: str = "auto",
         vad_model: str = "fsmn-vad",
         punc_model: str = "ct-punc",
-        ncpu: int = None,
-        hub: str = None,
+        ncpu: int | None = None,
+        hub: str | None = None,
         device: str = "cpu",
         disable_update: bool = True,
         sample_rate: int = 16000,
@@ -96,8 +97,8 @@ class VoiceRecognition(ASRInterface):
             except ValueError:
                 # Not found in local cache, use original ID
                 pass
-            except Exception as e:
-                print(f"Error occurred while checking '{resolved_id}': {e}")
+            except Exception:
+                logger.exception(f"Error occurred while checking '{resolved_id}'")
 
         return final_input_for_automodel
 

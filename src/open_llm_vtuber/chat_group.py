@@ -196,8 +196,8 @@ async def handle_group_operation(
                             }
                         )
                     )
-                except Exception as e:
-                    logger.error(f"Failed to update invited member {target_uid}: {e}")
+                except Exception:
+                    logger.exception(f"Failed to update invited member {target_uid}")
 
         else:  # remove operation
             success, message = chat_group_manager.remove_client_from_group(
@@ -229,8 +229,8 @@ async def handle_group_operation(
                             }
                         )
                     )
-                except Exception as e:
-                    logger.error(f"Failed to update removed member {target_uid}: {e}")
+                except Exception:
+                    logger.exception(f"Failed to update removed member {target_uid}")
 
             # Get new group members after operation
             new_members = chat_group_manager.get_group_members(client_uid)
@@ -257,8 +257,8 @@ async def handle_group_operation(
                                     }
                                 )
                             )
-                    except Exception as e:
-                        logger.error(f"Failed to update member {member_uid}: {e}")
+                    except Exception:
+                        logger.exception(f"Failed to update member {member_uid}")
 
 
 async def handle_client_disconnect(
@@ -297,5 +297,5 @@ async def broadcast_to_group(
         if member_uid != exclude_uid and member_uid in client_connections:
             try:
                 await client_connections[member_uid].send_text(json.dumps(message))
-            except Exception as e:
-                logger.error(f"Failed to broadcast to {member_uid}: {e}")
+            except Exception:
+                logger.exception(f"Failed to broadcast to {member_uid}")

@@ -9,6 +9,7 @@ from loguru import logger
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.types import Tool
+from typing_extensions import Self
 
 from .server_registry import ServerRegistry
 
@@ -23,8 +24,8 @@ class MCPClient:
     def __init__(
         self,
         server_registery: ServerRegistry,
-        send_text: Callable = None,
-        client_uid: str = None,
+        send_text: Callable | None = None,
+        client_uid: str | None = None,
     ) -> None:
         """Initialize the MCP Client."""
         self.exit_stack: AsyncExitStack = AsyncExitStack()
@@ -76,7 +77,7 @@ class MCPClient:
             logger.info(f"MCPC: Successfully connected to server '{server_name}'.")
             return session
         except Exception as e:
-            logger.exception(f"MCPC: Failed to connect to server '{server_name}': {e}")
+            logger.exception(f"MCPC: Failed to connect to server '{server_name}'")
             raise RuntimeError(
                 f"MCPC: Failed to connect to server '{server_name}'."
             ) from e
@@ -166,7 +167,7 @@ class MCPClient:
         self.exit_stack = AsyncExitStack()
         logger.info("MCPC: Client instance closed.")
 
-    async def __aenter__(self) -> "MCPClient":
+    async def __aenter__(self) -> Self:
         """Enter the async context manager."""
         return self
 

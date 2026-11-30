@@ -83,8 +83,8 @@ def detect_language(text: str) -> str:
     try:
         detected = detect(text)
         return detected if detected in SUPPORTED_LANGUAGES else None
-    except Exception as e:
-        logger.debug(f"Language detection failed, language not supported by pysdb: {e}")
+    except Exception:
+        logger.exception("Language detection failed, language not supported by pysdb")
         return None
 
 
@@ -262,8 +262,8 @@ def segment_text_by_pysbd(text: str) -> tuple[list[str], str]:
         )
         return complete_sentences, remaining
 
-    except Exception as e:
-        logger.error(f"Error in sentence segmentation: {e}")
+    except Exception:
+        logger.exception("Error in sentence segmentation")
         # Fallback to regex on any error
         return segment_text_by_regex(text)
 
@@ -305,7 +305,7 @@ class SentenceDivider:
         self,
         faster_first_response: bool = True,
         segment_method: str = "pysbd",
-        valid_tags: list[str] = None,
+        valid_tags: list[str] | None = None,
     ):
         """
         Initialize the SentenceDivider.
@@ -450,7 +450,7 @@ class SentenceDivider:
 
                 # Process complete sentences in text before tag
                 if contains_end_punctuation(text_before_tag):
-                    sentences, remaining_before = self._segment_text(text_before_tag)
+                    sentences, _remaining_before = self._segment_text(text_before_tag)
                     for sentence in sentences:
                         if sentence.strip():
                             yield SentenceWithTags(

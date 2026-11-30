@@ -72,7 +72,7 @@ async def process_agent_output(
         else:
             logger.warning(f"Unknown output type: {type(output)}")
     except Exception as e:
-        logger.error(f"Error processing agent output: {e}")
+        logger.exception("Error processing agent output")
         await websocket_send(
             json.dumps(
                 {"type": "error", "message": f"Error processing response: {e!s}"}

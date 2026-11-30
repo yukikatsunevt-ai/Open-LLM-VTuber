@@ -73,7 +73,7 @@ class BiliBiliLivePlatform(LivePlatformInterface):
                 return self._connected and self._websocket and self._websocket.open
             else:
                 return self._connected and self._websocket is not None
-        except Exception:
+        except (AttributeError, RuntimeError):
             return False
 
     def _init_session(self):
@@ -104,8 +104,8 @@ class BiliBiliLivePlatform(LivePlatformInterface):
             self._connected = True
             logger.info(f"Connected to proxy at {proxy_url}")
             return True
-        except Exception as e:
-            logger.error(f"Failed to connect to proxy: {e}")
+        except Exception:
+            logger.exception("Failed to connect to proxy")
             return False
 
     async def disconnect(self) -> None:
@@ -119,23 +119,23 @@ class BiliBiliLivePlatform(LivePlatformInterface):
             try:
                 await self._client.stop_and_close()
                 self._client = None
-            except Exception as e:
-                logger.warning(f"Error while stopping BiliBili client: {e}")
+            except Exception:
+                logger.exception("Error while stopping BiliBili client")
 
         # Close WebSocket connection
         if self._websocket:
             try:
                 await self._websocket.close()
-            except Exception as e:
-                logger.warning(f"Error while closing WebSocket: {e}")
+            except Exception:
+                logger.exception("Error while closing WebSocket")
 
         # Close HTTP session
         if self._session:
             try:
                 await self._session.close()
                 self._session = None
-            except Exception as e:
-                logger.warning(f"Error while closing HTTP session: {e}")
+            except Exception:
+                logger.exception("Error while closing HTTP session")
 
         self._connected = False
         logger.info("Disconnected from BiliBili Live and proxy server")
@@ -179,8 +179,8 @@ class BiliBiliLivePlatform(LivePlatformInterface):
         try:
             # Send danmaku directly to proxy
             await self._send_to_proxy(danmaku_text)
-        except Exception as e:
-            logger.error(f"Error forwarding danmaku to proxy: {e}")
+        except Exception:
+            logger.exception("Error forwarding danmaku to proxy")
 
     async def _send_to_proxy(self, text: str) -> bool:
         """
@@ -201,8 +201,8 @@ class BiliBiliLivePlatform(LivePlatformInterface):
             await self._websocket.send(json.dumps(message))
             logger.info(f"Sent danmaku to VTuber: {text}")
             return True
-        except Exception as e:
-            logger.error(f"Error sending message to proxy: {e}")
+        except Exception:
+            logger.exception("Error sending message to proxy")
             self._connected = False
             return False
 
@@ -239,13 +239,13 @@ class BiliBiliLivePlatform(LivePlatformInterface):
                     logger.warning("WebSocket connection closed by server")
                     self._connected = False
                     break
-                except Exception as e:
-                    logger.error(f"Error receiving message from proxy: {e}")
+                except Exception:
+                    logger.exception("Error receiving message from proxy")
                     await asyncio.sleep(1)
 
             logger.info("Stopped receiving messages from proxy")
-        except Exception as e:
-            logger.error(f"Error in message receiving loop: {e}")
+        except Exception:
+            logger.exception("Error in message receiving loop")
 
     async def handle_incoming_messages(self, message: dict[str, Any]) -> None:
         """
@@ -258,8 +258,8 @@ class BiliBiliLivePlatform(LivePlatformInterface):
         for handler in self._message_handlers:
             try:
                 await asyncio.to_thread(handler, message)
-            except Exception as e:
-                logger.error(f"Error in message handler: {e}")
+            except Exception:
+                logger.exception("Error in message handler")
 
     class VtuberHandler(BaseHandler):
         """
@@ -345,8 +345,8 @@ class BiliBiliLivePlatform(LivePlatformInterface):
 
         except KeyboardInterrupt:
             logger.info("Received keyboard interrupt, shutting down")
-        except Exception as e:
-            logger.error(f"Error in BiliBili Live run loop: {e}")
+        except Exception:
+            logger.exception("Error in BiliBili Live run loop")
             logger.debug(traceback.format_exc())
         finally:
             # Ensure clean disconnect

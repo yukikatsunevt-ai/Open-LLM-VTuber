@@ -40,8 +40,8 @@ class TTSEngine(TTSInterface):
                     )
                     shutil.copyfile(source_file, file_name)
                     return file_name
-                except Exception as e:
-                    logger.critical(f"Error: Failed to generate audio. {e}")
+                except Exception:
+                    logger.exception("Error: Failed to generate audio")
                     return None
             case "voice_creation":
                 try:
@@ -54,8 +54,8 @@ class TTSEngine(TTSInterface):
                     )
                     shutil.copyfile(source_file, file_name)
                     return file_name
-                except Exception as e:
-                    logger.critical(f"Error: Failed to generate audio. {e}")
+                except Exception:
+                    logger.exception("Error: Failed to generate audio")
                     return None
             case _:
                 logger.critical(f"Error: Unknown api_name: {self.api_name}")

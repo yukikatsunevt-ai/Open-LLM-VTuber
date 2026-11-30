@@ -10,9 +10,9 @@ class ToolManager:
 
     def __init__(
         self,
-        formatted_tools_openai: list[dict[str, Any]] = None,
-        formatted_tools_claude: list[dict[str, Any]] = None,
-        initial_tools_dict: dict[str, FormattedTool] = None,
+        formatted_tools_openai: list[dict[str, Any]] | None = None,
+        formatted_tools_claude: list[dict[str, Any]] | None = None,
+        initial_tools_dict: dict[str, FormattedTool] | None = None,
     ) -> None:
         """Initialize the Tool Manager with pre-formatted tool lists."""
         # Store the raw tool data (optional, for get_tool)

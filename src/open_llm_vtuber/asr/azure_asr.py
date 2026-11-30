@@ -11,14 +11,20 @@ from loguru import logger
 from .asr_interface import ASRInterface
 
 CACHE_DIR = "cache"
+_DEFAULT_SUBSCRIPTION_KEY = os.getenv("AZURE_API_Key")
+_DEFAULT_REGION = os.getenv("AZURE_REGION")
+
+
+class SpeechRecognitionError(RuntimeError):
+    """Azure canceled speech recognition."""
 
 
 class VoiceRecognition(ASRInterface):
     def __init__(
         self,
-        subscription_key=os.getenv("AZURE_API_Key"),
-        region=os.getenv("AZURE_REGION"),
-        languages=["en-US", "zh-CN"],
+        subscription_key=_DEFAULT_SUBSCRIPTION_KEY,
+        region=_DEFAULT_REGION,
+        languages=("en-US", "zh-CN"),
         callback: Callable = logger.info,
     ):
         if not subscription_key or not region:
@@ -112,7 +118,7 @@ class VoiceRecognition(ASRInterface):
                 )
                 if cancellation_details.reason == speechsdk.CancellationReason.Error:
                     logger.error(f"Error details: {cancellation_details.error_details}")
-                raise Exception(
+                raise SpeechRecognitionError(
                     f"Speech Recognition failed: {cancellation_details.reason}"
                 )
 
@@ -123,7 +129,7 @@ class VoiceRecognition(ASRInterface):
             try:
                 if os.path.exists(temp_file):
                     os.remove(temp_file)
-            except Exception as e:
+            except OSError as e:
                 logger.debug(f"Failed to remove temporary file {temp_file}: {e}")
 
     def transcribe_np(self, audio: np.ndarray) -> str:

@@ -108,6 +108,6 @@ class TTSEngine(TTSInterface):
 
             return file_name
 
-        except Exception as e:
-            logger.critical(f"\nError: sherpa-onnx unable to generate audio: {e}")
+        except Exception:
+            logger.exception("\nError: sherpa-onnx unable to generate audio")
             return None

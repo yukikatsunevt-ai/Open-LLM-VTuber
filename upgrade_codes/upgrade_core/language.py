@@ -1,5 +1,6 @@
 import ctypes
 import locale
+import logging
 import os
 import platform
 import subprocess
@@ -21,22 +22,23 @@ def get_system_language():
                 lang = lang_code.split("_")[0]
                 if lang.startswith("zh"):
                     return "zh"
-        except Exception:
-            pass
+        except (AttributeError, OSError):
+            logging.getLogger(__name__).debug("Windows UI language unavailable", exc_info=True)
 
     elif os_name == "Darwin":  # macOS
         try:
             # Use defaults command to get the AppleLocale
             result = subprocess.run(
                 ["defaults", "read", "-g", "AppleLocale"],
+                check=False,
                 capture_output=True,
                 text=True,
             )
             lang = result.stdout.strip().split("_")[0]
             if lang.startswith("zh"):
                 return "zh"
-        except Exception:
-            pass
+        except (OSError, ValueError):
+            logging.getLogger(__name__).debug("macOS UI language unavailable", exc_info=True)
 
     elif os_name == "Linux":
         # Check the LANG environment variable

@@ -148,8 +148,8 @@ class TTSTaskManager:
             # Queue the payload with its sequence number
             await self._payload_queue.put((payload, sequence_number))
 
-        except Exception as e:
-            logger.error(f"Error preparing audio payload: {e}")
+        except Exception:
+            logger.exception("Error preparing audio payload")
             # Queue silent payload for error case
             payload = prepare_audio_payload(
                 audio_path=None,

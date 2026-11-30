@@ -34,6 +34,7 @@ def init_logger(console_log_level: str = "INFO") -> None:
         level=console_log_level,
         format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> | {message}",
         colorize=True,
+        diagnose=False,
     )
 
     # File output
@@ -44,7 +45,7 @@ def init_logger(console_log_level: str = "INFO") -> None:
         level="DEBUG",
         format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {name}:{function}:{line} | {message} | {extra}",
         backtrace=True,
-        diagnose=True,
+        diagnose=False,
     )
 
 
@@ -99,8 +100,8 @@ def check_frontend_submodule(lang=None):
                     )
         except Exception as e:
             if lang == "zh":
-                logger.critical(
-                    f'初始化子模块失败: {e}。\n怀疑你跟 GitHub 之间有网络问题。你之后可能会在浏览器中看到 {{"detail":"Not Found"}} 的错误提示。请检查我们的快速入门指南和常见问题页面以获取更多信息。\n'
+                logger.exception(
+                    '初始化子模块失败。\n怀疑你跟 GitHub 之间有网络问题。你之后可能会在浏览器中看到 {"detail":"Not Found"} 的错误提示。请检查我们的快速入门指南和常见问题页面以获取更多信息。\n'
                 )
             else:
                 logger.critical(
@@ -131,8 +132,8 @@ def run(console_log_level: str):
     # Sync user config with default config
     try:
         upgrade_manager.sync_user_config()
-    except Exception as e:
-        logger.error(f"Error syncing user config: {e}")
+    except Exception:
+        logger.exception("Error syncing user config")
 
     atexit.register(WebSocketServer.clean_cache)
 
@@ -151,8 +152,8 @@ def run(console_log_level: str):
     try:
         asyncio.run(server.initialize())
         logger.info("Server context initialized successfully.")
-    except Exception as e:
-        logger.error(f"Failed to initialize server context: {e}")
+    except Exception:
+        logger.exception("Failed to initialize server context")
         sys.exit(1)  # Exit if initialization fails
 
     # Run the Uvicorn server

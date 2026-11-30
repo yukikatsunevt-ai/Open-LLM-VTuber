@@ -43,7 +43,7 @@ class ServerRegistry:
     def _detect_runtime(self, target: str) -> bool:
         """Check if a runtime is available in the system PATH."""
         founded = shutil.which(target)
-        return True if founded else False
+        return bool(founded)
 
     def load_servers(self) -> None:
         """Load servers from the config file."""
@@ -73,12 +73,11 @@ class ServerRegistry:
                     )
                     continue
 
-            elif command == "node":
-                if not self.node_available:
-                    logger.warning(
-                        f"MCPSR: node is not available. Cannot load server '{server_name}'."
-                    )
-                    continue
+            elif command == "node" and not self.node_available:
+                logger.warning(
+                    f"MCPSR: node is not available. Cannot load server '{server_name}'."
+                )
+                continue
 
             self.servers[server_name] = MCPServer(
                 name=server_name,

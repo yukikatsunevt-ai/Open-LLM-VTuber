@@ -43,8 +43,8 @@ class TTSEngine(TTSInterface):
         try:
             communicate = edge_tts.Communicate(text, self.voice)
             communicate.save_sync(file_name)
-        except Exception as e:
-            logger.critical(f"\nError: edge-tts unable to generate audio: {e}")
+        except Exception:
+            logger.exception("\nError: edge-tts unable to generate audio")
             logger.critical("It's possible that edge-tts is blocked in your region.")
             return None
 
