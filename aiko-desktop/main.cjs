@@ -559,6 +559,10 @@ function isPetSender(event) {
     && event.senderFrame === mainWindow.webContents.mainFrame;
 }
 
+ipcMain.on("aiko:open-voice-studio", event => {
+  if (isPetSender(event)) openVoiceStudio();
+});
+
 ipcMain.on("aiko:window-action", (event, action) => {
   if (!isPetSender(event)) return;
   switch (action) {
@@ -614,7 +618,7 @@ function createWindow() {
   mainWindow.on("leave-full-screen", () => send("window-fullscreen-change", false));
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "Aiko", submenu: [
     { label: "Pet Mode", submenu: petMenuItems() },
-    { label: "Voice Studio", click: openVoiceStudio },
+    { label: "Voice Studio", accelerator: "CommandOrControl+Shift+V", click: openVoiceStudio },
     { label: "Import Live2D Model", accelerator: "CommandOrControl+Shift+I", click: () => manageAvatar(true) },
     { label: "Choose Live2D Model", click: () => manageAvatar(false) },
     { label: "Enable image recognition", click: installVisionModel },

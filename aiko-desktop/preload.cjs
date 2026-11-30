@@ -12,6 +12,27 @@ contextBridge.exposeInMainWorld("aiko", {
 
 // The bundled renderer uses this narrow bridge for its native Pet Mode.
 if (location.origin === "http://127.0.0.1:12393") {
+  function addVoiceStudioButton() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Voice Studio";
+    button.title = "Open Aiko's voice settings and preview";
+    Object.assign(button.style, {
+      position: "fixed", top: "42px", right: "12px", zIndex: "1000",
+      padding: "6px 12px", border: "1px solid #a29ac8", borderRadius: "8px",
+      background: "#26213a", color: "#fff", font: "600 13px system-ui", cursor: "pointer"
+    });
+    button.addEventListener("click", () => ipcRenderer.send("aiko:open-voice-studio"));
+    ipcRenderer.on("mode-changed", (_event, mode) => { button.hidden = mode === "pet"; });
+    document.body.appendChild(button);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", addVoiceStudioButton, { once: true });
+  } else {
+    addVoiceStudioButton();
+  }
+
   const subscribers = new Map();
   const events = new Set(["mode-changed", "pre-mode-changed", "window-maximized-change", "window-fullscreen-change"]);
   const windowActions = new Set(["window-minimize", "window-maximize", "window-unfullscreen", "window-close"]);
