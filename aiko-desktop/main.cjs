@@ -155,12 +155,73 @@ async function waitForBackend(timeoutMs = 180000) {
 const MODEL = "qwen2.5:7b";
 const VISION_MODEL = "qwen2.5vl:7b";
 let activeModel = MODEL;
+let installingVision = false;
 const OLLAMA = "http://127.0.0.1:11434";
 async function localRequest(route, body, timeout=5000) {
   const res = await fetch(OLLAMA + route, {method: body ? "POST" : "GET", headers: {"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout)});
   if (!res.ok) throw new Error("Ollama HTTP " + res.status + ": " + await res.text());
   return res.json();
 }
+
+async function testVisionModel() {
+  const { nativeImage } = require("electron");
+  const pixels = Buffer.from([0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255]);
+  const image = nativeImage.createFromBitmap(pixels, { width: 2, height: 2 })
+    .resize({ width: 224, height: 224 }).toPNG().toString("base64");
+  const result = await localRequest("/api/chat", {
+    model: VISION_MODEL,
+    messages: [{ role: "user", content: "What color is this image? Reply with the color.", images: [image] }],
+    stream: false,
+    options: { num_predict: 32 }
+  }, 180000);
+  if (!/\bred\b/i.test(result.message?.content ?? "")) {
+    throw new Error("The vision model did not pass the image test.");
+  }
+}
+
+async function installVisionModel() {
+  if (installingVision || !mainWindow || mainWindow.isDestroyed()) return;
+  installingVision = true;
+  try {
+    if (!backendProcess) {
+      await dialog.showMessageBox(mainWindow, { message: "Finish Aiko setup before enabling image recognition." });
+      return;
+    }
+    const tags = await localRequest("/api/tags");
+    const installed = tags.models?.some(model => model.name === VISION_MODEL || model.model === VISION_MODEL);
+    if (!installed) {
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: "question",
+        title: "Enable image recognition",
+        message: "Download Aiko's optional image recognition model?",
+        detail: "The download is several GB. You can keep chatting while it downloads.",
+        buttons: ["Cancel", "Download"],
+        defaultId: 1,
+        cancelId: 0
+      });
+      if (response !== 1) return;
+      mainWindow.setProgressBar(2);
+      const result = await localRequest("/api/pull", { model: VISION_MODEL, stream: false }, 3600000);
+      if (result.status !== "success") throw new Error("Ollama did not finish downloading the model.");
+    }
+    await testVisionModel();
+    await dialog.showMessageBox(mainWindow, {
+      title: "Image recognition",
+      message: activeModel === VISION_MODEL
+        ? "Image recognition is already enabled."
+        : "The image model passed its test. Close and reopen Aiko to enable it."
+    });
+  } catch (error) {
+    send("setup-log", "Image recognition setup failed: " + error.message);
+    if (!mainWindow.isDestroyed()) {
+      await dialog.showMessageBox(mainWindow, { type: "error", title: "Image recognition", message: error.message });
+    }
+  } finally {
+    if (!mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+    installingVision = false;
+  }
+}
+
 async function ensureLocalAI() {
   send("setup-progress", {label:"Checking local AI service", percent:0});
   try { await localRequest("/api/tags"); } catch (_) {
@@ -208,10 +269,8 @@ async function ensureLocalAI() {
   try {
     const tags=await localRequest("/api/tags");
     if(tags.models?.some(m=>m.name===VISION_MODEL || m.model===VISION_MODEL)){
-      const image=require("electron").nativeImage.createFromBitmap(Buffer.from([0,0,255,255,0,0,255,255,0,0,255,255,0,0,255,255]),{width:2,height:2}).resize({width:224,height:224}).toPNG().toString("base64");
-      const test=await localRequest("/api/chat",{model:VISION_MODEL,messages:[{role:"user",content:"What color is this image? Reply with the color.",images:[image]}],stream:false,options:{num_predict:32}},180000);
-      if(/red/i.test(test.message?.content||"")) activeModel=VISION_MODEL;
-      else send("setup-log","Vision image test did not identify red; retaining text model.");
+      await testVisionModel();
+      activeModel=VISION_MODEL;
     } else send("setup-log","Optional vision model not installed; text remains available.");
   } catch(e){send("setup-log","Vision test failed; retaining text model: "+e.message);}
 
@@ -339,7 +398,12 @@ function createWindow() {
     } catch(e){send("setup-log","Screen capture failed: "+e.message);callback({});}
   });
   mainWindow.on("page-title-updated", e => e.preventDefault());
-  Menu.setApplicationMenu(Menu.buildFromTemplate([{label:"Aiko",submenu:[{label:"Voice Studio",click:openVoiceStudio},{label:"Open diagnostics",click:()=>shell.openPath(app.getPath("userData"))},{role:"quit"}]}]));
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "Aiko", submenu: [
+    { label: "Voice Studio", click: openVoiceStudio },
+    { label: "Enable image recognition", click: installVisionModel },
+    { label: "Open diagnostics", click: () => shell.openPath(app.getPath("userData")) },
+    { role: "quit" }
+  ] }]));
   mainWindow.setAutoHideMenuBar(false);
   mainWindow.loadFile(path.join(__dirname, "index.html"));
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
