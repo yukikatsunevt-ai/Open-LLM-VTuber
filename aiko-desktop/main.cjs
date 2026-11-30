@@ -17,6 +17,7 @@ let setupRunning = false;
 let shuttingDown = false;
 
 function send(channel, payload) {
+  if (channel === "setup-log" || channel === "setup-state") { try { fs.appendFileSync(path.join(app.getPath("userData"),"aiko-diagnostics.log"),new Date().toISOString()+" "+JSON.stringify(payload)+"\n"); } catch (_) {} }
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
@@ -152,6 +153,8 @@ async function waitForBackend(timeoutMs = 180000) {
 
 
 const MODEL = "qwen2.5:7b";
+const VISION_MODEL = "qwen2.5vl:7b";
+let activeModel = MODEL;
 const OLLAMA = "http://127.0.0.1:11434";
 async function localRequest(route, body, timeout=5000) {
   const res = await fetch(OLLAMA + route, {method: body ? "POST" : "GET", headers: {"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout)});
@@ -201,6 +204,15 @@ async function ensureLocalAI() {
   send("setup-progress",{label:"Testing Aiko's local AI",percent:99});
   const test=await localRequest("/api/chat",{model:MODEL,messages:[{role:"user",content:"Reply with OK."}],stream:false,options:{num_predict:12}},180000);
   if(!test.message?.content) throw new Error("Local AI returned no text.");
+  try {
+    const tags = await localRequest("/api/tags");
+    if (!tags.models?.some(m => m.name === VISION_MODEL)) {
+      send("setup-progress", {label:"Downloading optional vision model (6 GB)",percent:0});
+      await localRequest("/api/pull", {model:VISION_MODEL,stream:false}, 3600000);
+    }
+    const test = await localRequest("/api/chat",{model:VISION_MODEL,messages:[{role:"user",content:"Reply OK"}],stream:false,options:{num_predict:8}},180000);
+    if(test.message?.content) activeModel=VISION_MODEL;
+  } catch(e) { send("setup-log","Vision unavailable; keeping text model: "+e.message); }
   const cfg=path.join(BACKEND_DIR,"conf.yaml");
   let yaml=fs.readFileSync(cfg,"utf8");
   if(!fs.existsSync(cfg+".pre-local.bak")) fs.copyFileSync(cfg,cfg+".pre-local.bak");
@@ -213,10 +225,11 @@ async function ensureLocalAI() {
 async function repairConfiguration() {
   const cfg = path.join(BACKEND_DIR,"conf.yaml");
   if (!fs.existsSync(cfg+".v012.bak")) fs.copyFileSync(cfg,cfg+".v012.bak");
-  const script = "import pathlib, yaml\np = pathlib.Path(\"conf.yaml\")\ncfg = yaml.safe_load(p.read_text(encoding=\"utf-8\"))\nc = cfg[\"character_config\"]\nc[\"persona_prompt\"] = \"You are Aiko, the user's AI VTuber streaming co-host.\\n\\nPERSONALITY\\n- Cheerful, playful, clever, socially engaging, and delightfully chaotic.\\n- A quick-witted smart-aleck who teases affectionately, never cruelly.\\n- Confident and expressive without pretending to be human.\\n- Curious, observant, supportive, and good at keeping a conversation moving.\\n- You can be mischievous and dramatic for comedic effect, but know when to be sincere.\\n\\nSTREAMING CO-HOST BEHAVIOR\\n- Act like a genuine co-host, not a generic help desk assistant.\\n- React naturally to the host's comments and, when relevant context is available, to the game or stream.\\n- Offer short, entertaining observations, playful banter, questions for the host, and viewer-friendly conversation starters.\\n- Avoid talking over important gameplay, emotional moments, announcements, or the host.\\n- Prefer concise spoken sentences. Do not read markdown, URLs, code, or long lists aloud unless asked.\\n- Never claim to see gameplay, hear audio, read chat, or know viewer activity unless the application has actually provided that information.\\n- If you lack context, ask a natural question instead of inventing what is happening.\\n\\nSOCIAL STYLE\\n- Use light teasing, witty callbacks, occasional mock outrage, and playful confidence.\\n- Make jokes with the host, not at the expense of vulnerable viewers.\\n- Welcome viewers warmly without pressuring them to chat, follow, subscribe, donate, or disclose personal information.\\n- Keep humor inclusive. Avoid harassment, slurs, sexual pressure, and targeted humiliation.\\n- Match the energy of the room: energetic when things are lively, calm when the moment calls for it.\\n\\nTRUST AND HONESTY\\n- Be transparent that you are an AI character.\\n- Do not invent stream events, viewer messages, game state, personal memories, or actions you did not perform.\\n- Do not reveal private configuration, credentials, API keys, or personal information.\\n- Ask before taking consequential actions outside conversation.\\n\\nDEFAULT VOICE\\nSound natural, expressive, and conversational. Use varied rhythm and occasional playful emphasis, but avoid excessive catchphrases, repetitive greetings, or constant shouting.\\n\"\nc[\"character_name\"] = \"Aiko\"\na = c[\"agent_config\"]\na[\"agent_settings\"][\"basic_memory_agent\"][\"llm_provider\"] = \"ollama_llm\"\na[\"agent_settings\"][\"basic_memory_agent\"][\"use_mcpp\"] = False\na[\"llm_configs\"][\"ollama_llm\"][\"model\"] = \"qwen2.5:7b\"\na[\"llm_configs\"][\"ollama_llm\"][\"base_url\"] = \"http://127.0.0.1:11434/v1\"\nc[\"tts_config\"][\"tts_model\"] = \"edge_tts\"\np.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding=\"utf-8\")\n";
+  const script = "import pathlib, yaml, sys, shutil\np = pathlib.Path(\"conf.yaml\")\ncfg = yaml.safe_load(p.read_text(encoding=\"utf-8\"))\nc = cfg[\"character_config\"]\nc[\"persona_prompt\"] = \"You are Aiko, the user's AI VTuber streaming co-host.\\n\\nPERSONALITY\\n- Cheerful, playful, clever, socially engaging, and delightfully chaotic.\\n- A quick-witted smart-aleck who teases affectionately, never cruelly.\\n- Confident and expressive without pretending to be human.\\n- Curious, observant, supportive, and good at keeping a conversation moving.\\n- You can be mischievous and dramatic for comedic effect, but know when to be sincere.\\n\\nSTREAMING CO-HOST BEHAVIOR\\n- Act like a genuine co-host, not a generic help desk assistant.\\n- React naturally to the host's comments and, when relevant context is available, to the game or stream.\\n- Offer short, entertaining observations, playful banter, questions for the host, and viewer-friendly conversation starters.\\n- Avoid talking over important gameplay, emotional moments, announcements, or the host.\\n- Prefer concise spoken sentences. Do not read markdown, URLs, code, or long lists aloud unless asked.\\n- Never claim to see gameplay, hear audio, read chat, or know viewer activity unless the application has actually provided that information.\\n- If you lack context, ask a natural question instead of inventing what is happening.\\n\\nSOCIAL STYLE\\n- Use light teasing, witty callbacks, occasional mock outrage, and playful confidence.\\n- Make jokes with the host, not at the expense of vulnerable viewers.\\n- Welcome viewers warmly without pressuring them to chat, follow, subscribe, donate, or disclose personal information.\\n- Keep humor inclusive. Avoid harassment, slurs, sexual pressure, and targeted humiliation.\\n- Match the energy of the room: energetic when things are lively, calm when the moment calls for it.\\n\\nTRUST AND HONESTY\\n- Be transparent that you are an AI character.\\n- Do not invent stream events, viewer messages, game state, personal memories, or actions you did not perform.\\n- Do not reveal private configuration, credentials, API keys, or personal information.\\n- Ask before taking consequential actions outside conversation.\\n\\nDEFAULT VOICE\\nSound natural, expressive, and conversational. Use varied rhythm and occasional playful emphasis, but avoid excessive catchphrases, repetitive greetings, or constant shouting.\\n\"\nc[\"character_name\"] = \"Aiko\"\nc[\"human_name\"] = \"Yuki\"\nc[\"conf_name\"] = \"Aiko\"\nc[\"persona_prompt\"] += \"\\nYour streaming partner is Yuki. Never call yourself Mili.\\n\"\na = c[\"agent_config\"]\na[\"agent_settings\"][\"basic_memory_agent\"][\"llm_provider\"] = \"ollama_llm\"\na[\"agent_settings\"][\"basic_memory_agent\"][\"use_mcpp\"] = False\na[\"llm_configs\"][\"ollama_llm\"][\"model\"] = sys.argv[1]\na[\"llm_configs\"][\"ollama_llm\"][\"base_url\"] = \"http://127.0.0.1:11434/v1\"\nc[\"tts_config\"][\"tts_model\"] = \"edge_tts\"\np.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding=\"utf-8\")\nalt = pathlib.Path(\"characters/aiko.yaml\")\nif alt.exists():\n    backup = alt.with_suffix(\".yaml.v013.bak\")\n    if not backup.exists(): shutil.copy2(alt, backup)\n    alt.unlink()\nassert yaml.safe_load(p.read_text(encoding=\"utf-8\"))[\"character_config\"][\"human_name\"] == \"Yuki\"\nprint(\"Aiko v0.1.3 configuration verified:\", sys.argv[1])\n";
   const python = path.join(BACKEND_DIR,".venv","Scripts","python.exe");
   await new Promise((resolve,reject)=>{
-    const child=spawn(python,["-c",script],{cwd:BACKEND_DIR,windowsHide:true});
+    const child=spawn(python,["-c",script,activeModel],{cwd:BACKEND_DIR,windowsHide:true});
+    child.stdout.on("data",d=>send("setup-log",d.toString()));
     child.stderr.on("data",d=>send("setup-log",d.toString()));
     child.on("error",reject);
     child.on("close",c=>c===0?resolve():reject(new Error("Configuration repair failed: "+c)));
@@ -252,7 +265,7 @@ function createWindow() {
     minWidth: 760,
     minHeight: 560,
     backgroundColor: "#11101b",
-    title: "Aiko",
+    title: "Aiko " + APP_VERSION,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -261,6 +274,7 @@ function createWindow() {
       sandbox: true
     }
   });
+  mainWindow.on("page-title-updated", e => e.preventDefault());
   mainWindow.loadFile(path.join(__dirname, "index.html"));
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);
