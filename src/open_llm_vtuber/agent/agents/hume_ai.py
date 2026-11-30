@@ -201,9 +201,8 @@ class HumeAIAgent(AgentInterface):
                             audio_data = base64.b64decode(response_data["data"])
                             cache_file = self.cache_dir / f"evi_audio_{msg_id}.wav"
 
-                            with open(cache_file, "wb") as f:
-                                f.write(audio_data)
-                                logger.debug(f"Saved audio to cache file: {cache_file}")
+                            await asyncio.to_thread(cache_file.write_bytes, audio_data)
+                            logger.debug(f"Saved audio to cache file: {cache_file}")
 
                             # Create AudioOutput with DisplayText
                             yield AudioOutput(
@@ -252,5 +251,5 @@ class HumeAIAgent(AgentInterface):
         try:
             for file in self.cache_dir.glob("evi_audio_*.wav"):
                 file.unlink()
-        except Exception as e:
+        except OSError as e:
             logger.error(f"Error cleaning up cache files: {e}")

@@ -439,20 +439,12 @@ class BasicMemoryAgent(AgentInterface):
                         if self._json_detector:
                             potential_json = self._json_detector.process_chunk(event)
                             if potential_json:
-                                try:
-                                    if isinstance(potential_json, list):
-                                        detected_prompt_json = potential_json
-                                    elif isinstance(potential_json, dict):
-                                        detected_prompt_json = [potential_json]
+                                if isinstance(potential_json, list):
+                                    detected_prompt_json = potential_json
+                                elif isinstance(potential_json, dict):
+                                    detected_prompt_json = [potential_json]
 
-                                    if detected_prompt_json:
-                                        break
-                                except Exception as e:
-                                    logger.error(f"Error parsing detected JSON: {e}")
-                                    if self._json_detector:
-                                        self._json_detector.reset()
-                                    yield f"[Error parsing tool JSON: {e}]"
-                                    goto_next_while_iteration = True
+                                if detected_prompt_json:
                                     break
                         yield event
                 else:
@@ -696,5 +688,5 @@ class BasicMemoryAgent(AgentInterface):
             logger.error(f"Group conversation prompt file not found: {prompt_name}")
         except KeyError as e:
             logger.error(f"Missing formatting key in group conversation prompt: {e}")
-        except Exception as e:
+        except (OSError, ValueError, IndexError) as e:
             logger.error(f"Failed to load group conversation prompt: {e}")
