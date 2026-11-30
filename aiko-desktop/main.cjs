@@ -150,10 +150,70 @@ async function waitForBackend(timeoutMs = 180000) {
   throw new Error("Aiko's local AI server did not respond in time. Check the setup log.");
 }
 
+
+const MODEL = "qwen2.5:7b";
+const OLLAMA = "http://127.0.0.1:11434";
+async function localRequest(route, body, timeout=5000) {
+  const res = await fetch(OLLAMA + route, {method: body ? "POST" : "GET", headers: {"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout)});
+  if (!res.ok) throw new Error("Ollama HTTP " + res.status + ": " + await res.text());
+  return res.json();
+}
+async function ensureLocalAI() {
+  send("setup-progress", {label:"Checking local AI service", percent:0});
+  try { await localRequest("/api/tags"); } catch (_) {
+    const exe = path.join(process.env.LOCALAPPDATA || "", "Programs", "Ollama", "ollama.exe");
+    if (!fs.existsSync(exe)) {
+      const installer = path.join(app.getPath("temp"), "Aiko-OllamaSetup.exe");
+      await download("https://ollama.com/download/OllamaSetup.exe", installer, "Downloading Ollama");
+      await new Promise((resolve,reject) => {
+        const p=spawn(installer, ["/VERYSILENT","/NORESTART"], {windowsHide:true});
+        p.on("error",reject); p.on("close",c=>c===0?resolve():reject(new Error("Ollama installation failed: "+c)));
+      });
+    }
+    try { await localRequest("/api/tags"); } catch (_) {
+      const p=spawn(exe, ["serve"], {windowsHide:true, stdio:"ignore"});
+      p.on("error", e=>send("setup-log",e.message));
+      p.unref();
+    }
+    let ready=false;
+    for(let i=0;i<90;i++) {
+      try { await localRequest("/api/tags"); ready=true; break; } catch (_) {}
+      await new Promise(r=>setTimeout(r,1000));
+    }
+    if(!ready) throw new Error("Ollama did not start. Open Ollama and retry Aiko.");
+  }
+  const tags=await localRequest("/api/tags");
+  if(!tags.models?.some(m=>m.name===MODEL || m.model===MODEL)) {
+    send("setup-progress",{label:"Downloading local AI model (several GB)",percent:0});
+    const res=await fetch(OLLAMA+"/api/pull",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:MODEL,stream:true})});
+    if(!res.ok) throw new Error("Model download failed: "+await res.text());
+    const decoder=new TextDecoder(); let pending="";
+    for await(const chunk of res.body) {
+      pending+=decoder.decode(chunk,{stream:true});
+      const lines=pending.split("\n"); pending=lines.pop();
+      for(const line of lines) if(line.trim()) {
+        const event=JSON.parse(line);
+        if(event.error) throw new Error(event.error);
+        send("setup-progress",{label:event.status || "Downloading AI model",percent:event.total?Math.min(99,Math.round(100*event.completed/event.total)):0});
+      }
+    }
+  }
+  send("setup-progress",{label:"Testing Aiko's local AI",percent:99});
+  const test=await localRequest("/api/chat",{model:MODEL,messages:[{role:"user",content:"Reply with OK."}],stream:false,options:{num_predict:12}},180000);
+  if(!test.message?.content) throw new Error("Local AI returned no text.");
+  const cfg=path.join(BACKEND_DIR,"conf.yaml");
+  let yaml=fs.readFileSync(cfg,"utf8");
+  if(!fs.existsSync(cfg+".pre-local.bak")) fs.copyFileSync(cfg,cfg+".pre-local.bak");
+  yaml=yaml.replace(/^(\s*llm_provider:\s*).*$/m,"$1'ollama_llm'").replace(/^(\s*use_mcpp:\s*).*$/m,"$1False");
+  yaml=yaml.replace(/(^      ollama_llm:\s*\n)([\s\S]*?)(?=^      \w+:|$)/m,(_,head,block)=>head+block.replace(/^(\s*base_url:\s*).*$/m,"$1'http://127.0.0.1:11434/v1'").replace(/^(\s*model:\s*).*$/m,"$1'"+MODEL+"'"));
+  fs.writeFileSync(cfg,yaml,"utf8");
+}
+
 async function startBackend() {
   if (backendProcess && !backendProcess.killed) return;
   const uv = await findUv();
   if (!uv) throw new Error("uv is missing. Please run setup again.");
+  await ensureLocalAI();
   send("setup-state", { state: "starting", message: "Starting Aiko…" });
   backendProcess = spawn(uv, ["run", "run_server.py"], { cwd: BACKEND_DIR, windowsHide: true });
   backendProcess.stdout.on("data", data => send("setup-log", data.toString()));
