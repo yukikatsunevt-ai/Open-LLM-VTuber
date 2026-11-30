@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const https = require("node:https");
 const net = require("node:net");
+const { importModel } = require("./live2d.cjs");
 
 const APP_VERSION = app.getVersion();
 const BACKEND_DIR = path.join(app.getPath("userData"), "backend");
@@ -11,6 +12,7 @@ const BACKEND_ZIP = path.join(app.getPath("userData"), "backend-v1.2.1.zip");
 const BACKEND_URL = "https://github.com/Open-LLM-VTuber/Open-LLM-VTuber/releases/download/v1.2.1/v1.2.1_Open-LLM-VTuber-v1.2.1-en.zip";
 const AIKO_PROFILE_URL = "https://raw.githubusercontent.com/yukikatsunevt-ai/Open-LLM-VTuber/aiko/initial-customization/characters/aiko.yaml";
 const BACKEND_PORT = 12393;
+const AVATAR_SETTING = path.join(BACKEND_DIR, "aiko-avatar.json");
 
 let mainWindow;
 let backendProcess;
@@ -304,10 +306,10 @@ async function ensureLocalAI() {
 async function repairConfiguration() {
   const cfg = path.join(BACKEND_DIR,"conf.yaml");
   if (!fs.existsSync(cfg+".v012.bak")) fs.copyFileSync(cfg,cfg+".v012.bak");
-  const script = "import pathlib, yaml, sys, shutil\np = pathlib.Path(\"conf.yaml\")\ncfg = yaml.safe_load(p.read_text(encoding=\"utf-8\"))\nc = cfg[\"character_config\"]\nc[\"persona_prompt\"] = \"You are Aiko, the user's AI VTuber streaming co-host.\\n\\nPERSONALITY\\n- Cheerful, playful, clever, socially engaging, and delightfully chaotic.\\n- A quick-witted smart-aleck who teases affectionately, never cruelly.\\n- Confident and expressive without pretending to be human.\\n- Curious, observant, supportive, and good at keeping a conversation moving.\\n- You can be mischievous and dramatic for comedic effect, but know when to be sincere.\\n\\nSTREAMING CO-HOST BEHAVIOR\\n- Act like a genuine co-host, not a generic help desk assistant.\\n- React naturally to the host's comments and, when relevant context is available, to the game or stream.\\n- Offer short, entertaining observations, playful banter, questions for the host, and viewer-friendly conversation starters.\\n- Avoid talking over important gameplay, emotional moments, announcements, or the host.\\n- Prefer concise spoken sentences. Do not read markdown, URLs, code, or long lists aloud unless asked.\\n- Never claim to see gameplay, hear audio, read chat, or know viewer activity unless the application has actually provided that information.\\n- If you lack context, ask a natural question instead of inventing what is happening.\\n\\nSOCIAL STYLE\\n- Use light teasing, witty callbacks, occasional mock outrage, and playful confidence.\\n- Make jokes with the host, not at the expense of vulnerable viewers.\\n- Welcome viewers warmly without pressuring them to chat, follow, subscribe, donate, or disclose personal information.\\n- Keep humor inclusive. Avoid harassment, slurs, sexual pressure, and targeted humiliation.\\n- Match the energy of the room: energetic when things are lively, calm when the moment calls for it.\\n\\nTRUST AND HONESTY\\n- Be transparent that you are an AI character.\\n- Do not invent stream events, viewer messages, game state, personal memories, or actions you did not perform.\\n- Do not reveal private configuration, credentials, API keys, or personal information.\\n- Ask before taking consequential actions outside conversation.\\n\\nDEFAULT VOICE\\nSound natural, expressive, and conversational. Use varied rhythm and occasional playful emphasis, but avoid excessive catchphrases, repetitive greetings, or constant shouting.\\n\"\nc[\"character_name\"] = \"Aiko\"\nc[\"human_name\"] = \"Yuki\"\nc[\"conf_name\"] = \"Aiko\"\nc[\"persona_prompt\"] += \"\\nYour streaming partner is Yuki. Never call yourself Mili.\\n\"\na = c[\"agent_config\"]\na[\"agent_settings\"][\"basic_memory_agent\"][\"llm_provider\"] = \"ollama_llm\"\na[\"agent_settings\"][\"basic_memory_agent\"][\"use_mcpp\"] = False\na[\"llm_configs\"][\"ollama_llm\"][\"model\"] = sys.argv[1]\na[\"llm_configs\"][\"ollama_llm\"][\"base_url\"] = \"http://127.0.0.1:11434/v1\"\nc[\"tts_config\"][\"tts_model\"] = \"edge_tts\"\np.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding=\"utf-8\")\nalt = pathlib.Path(\"characters/aiko.yaml\")\nif alt.exists():\n    backup = alt.with_suffix(\".yaml.v013.bak\")\n    if not backup.exists(): shutil.copy2(alt, backup)\n    alt.unlink()\nassert yaml.safe_load(p.read_text(encoding=\"utf-8\"))[\"character_config\"][\"human_name\"] == \"Yuki\"\nprint(\"Aiko v0.1.3 configuration verified:\", sys.argv[1])\n";
+  const script = "import pathlib, yaml, sys, shutil\np = pathlib.Path(\"conf.yaml\")\ncfg = yaml.safe_load(p.read_text(encoding=\"utf-8\"))\nc = cfg[\"character_config\"]\nc[\"live2d_model_name\"] = sys.argv[2]\nc[\"persona_prompt\"] = \"You are Aiko, the user's AI VTuber streaming co-host.\\n\\nPERSONALITY\\n- Cheerful, playful, clever, socially engaging, and delightfully chaotic.\\n- A quick-witted smart-aleck who teases affectionately, never cruelly.\\n- Confident and expressive without pretending to be human.\\n- Curious, observant, supportive, and good at keeping a conversation moving.\\n- You can be mischievous and dramatic for comedic effect, but know when to be sincere.\\n\\nSTREAMING CO-HOST BEHAVIOR\\n- Act like a genuine co-host, not a generic help desk assistant.\\n- React naturally to the host's comments and, when relevant context is available, to the game or stream.\\n- Offer short, entertaining observations, playful banter, questions for the host, and viewer-friendly conversation starters.\\n- Avoid talking over important gameplay, emotional moments, announcements, or the host.\\n- Prefer concise spoken sentences. Do not read markdown, URLs, code, or long lists aloud unless asked.\\n- Never claim to see gameplay, hear audio, read chat, or know viewer activity unless the application has actually provided that information.\\n- If you lack context, ask a natural question instead of inventing what is happening.\\n\\nSOCIAL STYLE\\n- Use light teasing, witty callbacks, occasional mock outrage, and playful confidence.\\n- Make jokes with the host, not at the expense of vulnerable viewers.\\n- Welcome viewers warmly without pressuring them to chat, follow, subscribe, donate, or disclose personal information.\\n- Keep humor inclusive. Avoid harassment, slurs, sexual pressure, and targeted humiliation.\\n- Match the energy of the room: energetic when things are lively, calm when the moment calls for it.\\n\\nTRUST AND HONESTY\\n- Be transparent that you are an AI character.\\n- Do not invent stream events, viewer messages, game state, personal memories, or actions you did not perform.\\n- Do not reveal private configuration, credentials, API keys, or personal information.\\n- Ask before taking consequential actions outside conversation.\\n\\nDEFAULT VOICE\\nSound natural, expressive, and conversational. Use varied rhythm and occasional playful emphasis, but avoid excessive catchphrases, repetitive greetings, or constant shouting.\\n\"\nc[\"character_name\"] = \"Aiko\"\nc[\"human_name\"] = \"Yuki\"\nc[\"conf_name\"] = \"Aiko\"\nc[\"persona_prompt\"] += \"\\nYour streaming partner is Yuki. Never call yourself Mili.\\n\"\na = c[\"agent_config\"]\na[\"agent_settings\"][\"basic_memory_agent\"][\"llm_provider\"] = \"ollama_llm\"\na[\"agent_settings\"][\"basic_memory_agent\"][\"use_mcpp\"] = False\na[\"llm_configs\"][\"ollama_llm\"][\"model\"] = sys.argv[1]\na[\"llm_configs\"][\"ollama_llm\"][\"base_url\"] = \"http://127.0.0.1:11434/v1\"\nc[\"tts_config\"][\"tts_model\"] = \"edge_tts\"\np.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding=\"utf-8\")\nalt = pathlib.Path(\"characters/aiko.yaml\")\nif alt.exists():\n    backup = alt.with_suffix(\".yaml.v013.bak\")\n    if not backup.exists(): shutil.copy2(alt, backup)\n    alt.unlink()\nassert yaml.safe_load(p.read_text(encoding=\"utf-8\"))[\"character_config\"][\"human_name\"] == \"Yuki\"\nprint(\"Aiko v0.1.3 configuration verified:\", sys.argv[1])\n";
   const python = path.join(BACKEND_DIR,".venv","Scripts","python.exe");
   await new Promise((resolve,reject)=>{
-    const child=spawn(python,["-c",script,activeModel],{cwd:BACKEND_DIR,windowsHide:true});
+    const child=spawn(python,["-c",script,activeModel,selectedAvatar()],{cwd:BACKEND_DIR,windowsHide:true});
     child.stdout.on("data",d=>send("setup-log",d.toString()));
     child.stderr.on("data",d=>send("setup-log",d.toString()));
     child.on("error",reject);
@@ -408,6 +410,61 @@ function openVoiceStudio() {
   voiceWindow.on("closed",()=>{server.close();voiceWindow=null;});
 }
 const VOICE_HTML = "<!doctype html><html><meta charset=\"utf-8\"><title>Aiko Voice Studio</title><style>body{font:16px system-ui;background:#181725;color:#eee;padding:24px}label{display:block;margin:18px 0 6px}input,select,button{font:inherit;padding:8px}input[type=range]{width:95%}button{margin:12px 8px 0 0}small{color:#bbb}</style><h1>Voice Studio</h1><label>Profile name</label><input id=\"name\"><label>Mode</label><select id=\"mode\"><option>custom</option><option>simple</option></select><label>Voice</label><select id=\"voice\"><option>af_aoede</option><option>af_heart</option><option>af_bella</option><option>af_nicole</option><option>af_sky</option></select><label>Speed <span id=\"sv\"></span></label><input id=\"speed\" type=\"range\" min=\".75\" max=\"1.25\" step=\".05\"><label>Pitch <span id=\"pv\"></span></label><input id=\"pitch\" type=\"range\" min=\"-6\" max=\"6\" step=\"1\"><small>Pitch currently changes duration too.</small><br><button id=\"save\">Save profile</button><button id=\"preview\">Save and preview</button><p id=\"status\" role=\"status\"></p><audio id=\"audio\" controls></audio><script>const $=id=>document.getElementById(id);const fields=[\"name\",\"mode\",\"voice\",\"speed\",\"pitch\"];const values=()=>Object.fromEntries(fields.map(k=>[k,$(k).value]));function refresh(){$(\"sv\").textContent=$(\"speed\").value+\"x\";$(\"pv\").textContent=$(\"pitch\").value;$(\"pitch\").disabled=$(\"mode\").value===\"simple\"}fields.forEach(k=>$(k).oninput=refresh);fetch(location.pathname+\"/settings\").then(r=>r.json()).then(v=>{fields.forEach(k=>$(k).value=v[k]??\"\");refresh()});async function save(){const r=await fetch(location.pathname+\"/settings\",{method:\"POST\",body:JSON.stringify(values())});if(!r.ok)throw Error(\"Save failed\");$(\"status\").textContent=\"Saved\"}$(\"save\").onclick=()=>save().catch(e=>$(\"status\").textContent=e.message);$(\"preview\").onclick=async()=>{const b=$(\"preview\");b.disabled=true;try{await save();$(\"status\").textContent=\"Generating preview; first use may download model files.\";const r=await fetch(location.pathname+\"/preview\",{method:\"POST\",body:JSON.stringify(values())});if(!r.ok)throw Error(await r.text());if($(\"audio\").src)URL.revokeObjectURL($(\"audio\").src);$(\"audio\").src=URL.createObjectURL(await r.blob());$(\"status\").textContent=\"Preview ready\";await $(\"audio\").play()}catch(e){$(\"status\").textContent=e.message}finally{b.disabled=false}};</script></html>";
+function availableAvatars() {
+  return JSON.parse(fs.readFileSync(path.join(BACKEND_DIR, "model_dict.json"), "utf8").replace(/^\uFEFF/, ""));
+}
+
+function selectedAvatar() {
+  if (!fs.existsSync(AVATAR_SETTING)) return "mao_pro";
+  try {
+    const { id } = JSON.parse(fs.readFileSync(AVATAR_SETTING, "utf8"));
+    return availableAvatars().some(model => model.name === id) ? id : "mao_pro";
+  } catch (error) {
+    send("setup-log", "Using the bundled avatar: " + error.message);
+    return "mao_pro";
+  }
+}
+
+async function manageAvatar(importing) {
+  try {
+    const models = availableAvatars();
+    let id;
+    let name;
+    if (importing) {
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: "Select the extracted Live2D .model3.json file",
+        properties: ["openFile"],
+        filters: [{ name: "Live2D manifest", extensions: ["json"] }]
+      });
+      if (result.canceled) return;
+      const manifest = result.filePaths[0];
+      if (!/\.model3\.json$/i.test(manifest)) throw new Error("Choose a .model3.json file.");
+      ({ id, name } = importModel(BACKEND_DIR, manifest));
+    } else {
+      const labels = models.map(model => model.name === "mao_pro" ? "Bundled avatar" : model.description || model.name);
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        title: "Choose Live2D model",
+        message: "Which avatar should Aiko use?",
+        buttons: ["Cancel", ...labels],
+        cancelId: 0
+      });
+      if (!response) return;
+      id = models[response - 1].name;
+      name = labels[response - 1];
+    }
+    fs.writeFileSync(AVATAR_SETTING + ".tmp", JSON.stringify({ id }));
+    fs.renameSync(AVATAR_SETTING + ".tmp", AVATAR_SETTING);
+    await dialog.showMessageBox(mainWindow, {
+      title: "Live2D model saved",
+      message: "Restart Aiko to use " + name + "."
+    });
+  } catch (error) {
+    dialog.showErrorBox("Live2D model", error.code === "ENOENT"
+      ? "Aiko setup must be complete and the extracted model files must all be present. " + error.message
+      : error.message);
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 920,
@@ -435,6 +492,8 @@ function createWindow() {
   mainWindow.on("page-title-updated", e => e.preventDefault());
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "Aiko", submenu: [
     { label: "Voice Studio", click: openVoiceStudio },
+    { label: "Import Live2D Model", accelerator: "CommandOrControl+Shift+I", click: () => manageAvatar(true) },
+    { label: "Choose Live2D Model", click: () => manageAvatar(false) },
     { label: "Enable image recognition", click: installVisionModel },
     { label: "Open diagnostics", click: () => shell.openPath(app.getPath("userData")) },
     { role: "quit" }

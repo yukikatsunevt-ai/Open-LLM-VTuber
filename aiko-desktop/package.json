@@ -1,6 +1,6 @@
 {
   "name": "aiko-desktop",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Aiko AI VTuber streaming co-host for Windows",
   "main": "main.cjs",
@@ -20,6 +20,7 @@
     },
     "files": [
       "main.cjs",
+      "live2d.cjs",
       "preload.cjs",
       "index.html",
       "renderer.js",
