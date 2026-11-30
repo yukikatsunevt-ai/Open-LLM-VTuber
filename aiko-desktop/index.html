@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aiko</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand-mark">A</div>
+      <div><div class="eyebrow">YOUR STREAMING CO-HOST</div><h1>Aiko</h1></div>
+      <div class="version" id="version">Desktop Preview</div>
+    </header>
+    <section class="hero">
+      <div class="orb"><div class="orb-core">✦</div></div>
+      <div class="hero-copy">
+        <div class="eyebrow">READY WHEN YOU ARE</div>
+        <h2>Your stream just got<br><span>a little more chaotic.</span></h2>
+        <p>A cheerful, clever AI co-host with a talent for banter, quick reactions, and keeping the conversation alive.</p>
+      </div>
+    </section>
+    <section class="setup-card">
+      <div class="status-row"><span class="dot" id="dot"></span><strong id="status-title">Checking Aiko…</strong></div>
+      <p id="status-message">Preparing your desktop companion.</p>
+      <div class="progress-wrap" id="progress-wrap"><div class="progress"><div id="progress-bar"></div></div><small id="progress-label">Waiting</small></div>
+      <button id="primary" disabled>PLEASE WAIT</button>
+      <button class="secondary" id="docs">Setup help</button>
+    </section>
+    <details class="log-panel"><summary>Setup details</summary><pre id="log"></pre></details>
+    <footer>AIKO • EARLY DEVELOPMENT BUILD <span>Windows 11</span></footer>
+  </main>
+  <script src="renderer.js"></script>
+</body>
+</html>
