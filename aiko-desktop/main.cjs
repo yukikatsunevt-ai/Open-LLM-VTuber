@@ -125,7 +125,16 @@ async function installBackend() {
     const uv = await ensureUv();
     send("setup-progress", { label: "Installing Aiko's Python components (this may take a while)", percent: 0 });
     await new Promise((resolve, reject) => {
-      const child = spawn(uv, ["sync", "--no-dev"], { cwd: BACKEND_DIR, windowsHide: true });
+      const bundledPython = path.join(process.resourcesPath, "python310", "python.exe");
+      if (app.isPackaged && !fs.existsSync(bundledPython)) {
+        reject(new Error("The bundled Python 3.10 runtime is missing. Reinstall Aiko."));
+        return;
+      }
+      const python = app.isPackaged ? bundledPython : "3.10";
+      const child = spawn(uv, ["sync", "--no-dev", "--python", python], {
+        cwd: BACKEND_DIR,
+        windowsHide: true
+      });
       child.stdout.on("data", data => send("setup-log", data.toString()));
       child.stderr.on("data", data => send("setup-log", data.toString()));
       child.on("error", reject);

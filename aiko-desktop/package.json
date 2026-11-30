@@ -1,6 +1,6 @@
 {
   "name": "aiko-desktop",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "description": "Aiko AI VTuber streaming co-host for Windows",
   "main": "main.cjs",
@@ -40,6 +40,12 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Aiko"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "runtime/python310",
+        "to": "python310"
+      }
+    ]
   }
 }

@@ -31,6 +31,27 @@ jobs:
           cache: npm
           cache-dependency-path: aiko-desktop/package.json
 
+      - name: Set up Python 3.10 for the installer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          architecture: x64
+
+      - name: Stage and test the private Python runtime
+        shell: pwsh
+        run: |
+          $runtime = Join-Path $PWD 'runtime/python310'
+          New-Item -ItemType Directory -Force $runtime | Out-Null
+          Copy-Item -Path "$env:pythonLocation\*" -Destination $runtime -Recurse -Force
+          $python = Join-Path $runtime 'python.exe'
+          & $python -I -c "import ssl, sqlite3, sys; assert sys.version_info[:2] == (3, 10)"
+          if ($LASTEXITCODE -ne 0) { throw 'Staged Python failed its import check' }
+          $venv = Join-Path $env:RUNNER_TEMP 'Aiko Python smoke test'
+          & $python -I -m venv --without-pip $venv
+          if ($LASTEXITCODE -ne 0) { throw 'Staged Python could not create a virtual environment' }
+          & (Join-Path $venv 'Scripts/python.exe') -I -c "import sys; assert sys.version_info[:2] == (3, 10)"
+          if ($LASTEXITCODE -ne 0) { throw 'The test environment did not launch' }
+
       - name: Install desktop dependencies
         run: npm install
 
@@ -39,6 +60,12 @@ jobs:
 
       - name: Build Windows installer
         run: npm run build:win
+
+      - name: Check Python is included in the packaged app
+        shell: pwsh
+        run: |
+          & '.\release\win-unpacked\resources\python310\python.exe' -I -c "import ssl, sys; assert sys.version_info[:2] == (3, 10)"
+          if ($LASTEXITCODE -ne 0) { throw 'The packaged Python runtime failed to launch' }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
