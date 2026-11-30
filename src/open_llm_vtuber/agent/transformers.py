@@ -14,7 +14,7 @@ from .output_types import Actions, DisplayText, SentenceOutput
 def sentence_divider(
     faster_first_response: bool = True,
     segment_method: str = "pysbd",
-    valid_tags: list[str] = None,
+    valid_tags: list[str] | None = None,
 ):
     """
     Decorator that transforms token stream into sentences with tags

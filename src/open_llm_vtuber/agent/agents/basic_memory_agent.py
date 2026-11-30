@@ -43,7 +43,7 @@ class BasicMemoryAgent(AgentInterface):
         segment_method: str = "pysbd",
         use_mcpp: bool = False,
         interrupt_method: Literal["system", "user"] = "user",
-        tool_prompts: dict[str, str] = None,
+        tool_prompts: dict[str, str] | None = None,
         tool_manager: ToolManager | None = None,
         tool_executor: ToolExecutor | None = None,
         mcp_prompt_string: str = "",

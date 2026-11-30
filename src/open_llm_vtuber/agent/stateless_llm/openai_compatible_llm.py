@@ -62,7 +62,7 @@ class AsyncLLM(StatelessLLMInterface):
     async def chat_completion(
         self,
         messages: list[dict[str, Any]],
-        system: str = None,
+        system: str | None = None,
         tools: list[dict[str, Any]] | NotGiven = NOT_GIVEN,
     ) -> AsyncIterator[str | list[ChoiceDeltaToolCall]]:
         """

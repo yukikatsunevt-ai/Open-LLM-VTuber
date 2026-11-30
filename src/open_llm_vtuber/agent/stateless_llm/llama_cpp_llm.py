@@ -34,7 +34,7 @@ class LLM(StatelessLLMInterface):
             raise
 
     async def chat_completion(
-        self, messages: list[dict[str, Any]], system: str = None
+        self, messages: list[dict[str, Any]], system: str | None = None
     ) -> AsyncIterator[str]:
         """
         Generates a chat completion using llama.cpp asynchronously.

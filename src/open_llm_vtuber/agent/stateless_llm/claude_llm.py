@@ -17,9 +17,9 @@ class AsyncLLM(StatelessLLMInterface):
     def __init__(
         self,
         model: str = "claude-3-haiku-latest",
-        base_url: str = None,
-        llm_api_key: str = None,
-        system: str = None,
+        base_url: str | None = None,
+        llm_api_key: str | None = None,
+        system: str | None = None,
     ):
         """
         Initialize Claude LLM.
@@ -85,8 +85,8 @@ class AsyncLLM(StatelessLLMInterface):
     async def chat_completion(
         self,
         messages: list[dict[str, Any]],
-        system: str = None,
-        tools: list[dict[str, Any]] = None,
+        system: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """
         Generates a chat completion using the Claude API asynchronously,

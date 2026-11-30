@@ -23,8 +23,8 @@ class StatelessLLMInterface(metaclass=abc.ABCMeta):
     async def chat_completion(
         self,
         messages: list[dict[str, Any]],
-        system: str = None,
-        tools: list[dict[str, Any]] = None,
+        system: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[str]:
         """
         Generates a chat completion asynchronously and return an iterator to the response.
