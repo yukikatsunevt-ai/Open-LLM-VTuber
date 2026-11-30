@@ -296,9 +296,9 @@ function openVoiceStudio() {
         if(req.url.endsWith("/settings")) {fs.writeFileSync(settings,JSON.stringify(config));return reply(200,"{}");}
         const python=path.join(BACKEND_DIR,".venv","Scripts","python.exe");
         const out=path.join(app.getPath("temp"),"aiko-preview-"+require("node:crypto").randomUUID()+".wav");
-        const code="import sys, shutil; from src.open_llm_vtuber.tts.edge_tts import TTSEngine; p=TTSEngine().generate_audio('Hey Yuki! Aiko here. Ready for a little chaos?'); assert p; shutil.copyfile(p,sys.argv[1])";
+        const code="import sys, shutil, uuid; from src.open_llm_vtuber.tts.edge_tts import TTSEngine; from src.open_llm_vtuber.utils.stream_audio import prepare_audio_payload; engine=TTSEngine(); p=engine.generate_audio('Hey Yuki! Aiko here. Ready for a little chaos?', 'preview_'+uuid.uuid4().hex); assert p, 'No speech generated'; payload=prepare_audio_payload(p); assert payload['audio'] and payload['volumes'] and max(payload['volumes']) > 0, 'Missing lip sync data'; print('Aiko speech and lip sync payload validated:',len(payload['volumes'])); shutil.copyfile(p,sys.argv[1]); engine.remove_file(p)";
         try {
-          await new Promise((resolve,reject)=>{const p=spawn(python,["-c",code,out],{cwd:BACKEND_DIR,windowsHide:true});p.stderr.on("data",d=>send("setup-log",d.toString()));p.on("error",reject);p.on("close",c=>c===0?resolve():reject(new Error("Preview failed: "+c)));});
+          await new Promise((resolve,reject)=>{const p=spawn(python,["-c",code,out],{cwd:BACKEND_DIR,windowsHide:true});p.stdout.on("data",d=>send("setup-log",d.toString()));p.stderr.on("data",d=>send("setup-log",d.toString()));p.on("error",reject);p.on("close",c=>c===0?resolve():reject(new Error("Preview failed: "+c)));});
           return reply(200,fs.readFileSync(out),"audio/wav");
         } finally {fs.rmSync(out,{force:true});}
       }
