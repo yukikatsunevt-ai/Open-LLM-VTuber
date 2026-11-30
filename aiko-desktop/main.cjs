@@ -209,13 +209,31 @@ async function ensureLocalAI() {
   fs.writeFileSync(cfg,yaml,"utf8");
 }
 
+
+async function repairConfiguration() {
+  const cfg = path.join(BACKEND_DIR,"conf.yaml");
+  if (!fs.existsSync(cfg+".v012.bak")) fs.copyFileSync(cfg,cfg+".v012.bak");
+  const script = "import pathlib, yaml\np = pathlib.Path(\"conf.yaml\")\ncfg = yaml.safe_load(p.read_text(encoding=\"utf-8\"))\nc = cfg[\"character_config\"]\nc[\"persona_prompt\"] = \"You are Aiko, the user's AI VTuber streaming co-host.\\n\\nPERSONALITY\\n- Cheerful, playful, clever, socially engaging, and delightfully chaotic.\\n- A quick-witted smart-aleck who teases affectionately, never cruelly.\\n- Confident and expressive without pretending to be human.\\n- Curious, observant, supportive, and good at keeping a conversation moving.\\n- You can be mischievous and dramatic for comedic effect, but know when to be sincere.\\n\\nSTREAMING CO-HOST BEHAVIOR\\n- Act like a genuine co-host, not a generic help desk assistant.\\n- React naturally to the host's comments and, when relevant context is available, to the game or stream.\\n- Offer short, entertaining observations, playful banter, questions for the host, and viewer-friendly conversation starters.\\n- Avoid talking over important gameplay, emotional moments, announcements, or the host.\\n- Prefer concise spoken sentences. Do not read markdown, URLs, code, or long lists aloud unless asked.\\n- Never claim to see gameplay, hear audio, read chat, or know viewer activity unless the application has actually provided that information.\\n- If you lack context, ask a natural question instead of inventing what is happening.\\n\\nSOCIAL STYLE\\n- Use light teasing, witty callbacks, occasional mock outrage, and playful confidence.\\n- Make jokes with the host, not at the expense of vulnerable viewers.\\n- Welcome viewers warmly without pressuring them to chat, follow, subscribe, donate, or disclose personal information.\\n- Keep humor inclusive. Avoid harassment, slurs, sexual pressure, and targeted humiliation.\\n- Match the energy of the room: energetic when things are lively, calm when the moment calls for it.\\n\\nTRUST AND HONESTY\\n- Be transparent that you are an AI character.\\n- Do not invent stream events, viewer messages, game state, personal memories, or actions you did not perform.\\n- Do not reveal private configuration, credentials, API keys, or personal information.\\n- Ask before taking consequential actions outside conversation.\\n\\nDEFAULT VOICE\\nSound natural, expressive, and conversational. Use varied rhythm and occasional playful emphasis, but avoid excessive catchphrases, repetitive greetings, or constant shouting.\\n\"\nc[\"character_name\"] = \"Aiko\"\na = c[\"agent_config\"]\na[\"agent_settings\"][\"basic_memory_agent\"][\"llm_provider\"] = \"ollama_llm\"\na[\"agent_settings\"][\"basic_memory_agent\"][\"use_mcpp\"] = False\na[\"llm_configs\"][\"ollama_llm\"][\"model\"] = \"qwen2.5:7b\"\na[\"llm_configs\"][\"ollama_llm\"][\"base_url\"] = \"http://127.0.0.1:11434/v1\"\nc[\"tts_config\"][\"tts_model\"] = \"edge_tts\"\np.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding=\"utf-8\")\n";
+  const python = path.join(BACKEND_DIR,".venv","Scripts","python.exe");
+  await new Promise((resolve,reject)=>{
+    const child=spawn(python,["-c",script],{cwd:BACKEND_DIR,windowsHide:true});
+    child.stderr.on("data",d=>send("setup-log",d.toString()));
+    child.on("error",reject);
+    child.on("close",c=>c===0?resolve():reject(new Error("Configuration repair failed: "+c)));
+  });
+  const target=path.join(BACKEND_DIR,"src","open_llm_vtuber","tts","edge_tts.py");
+  if(!fs.existsSync(target+".original")) fs.copyFileSync(target,target+".original");
+  fs.writeFileSync(target,"import os\nimport subprocess\nfrom loguru import logger\nfrom .tts_interface import TTSInterface\n\nclass TTSEngine(TTSInterface):\n    def __init__(self, voice=\"en-US-AvaMultilingualNeural\"):\n        self.voice = voice\n        self.temp_audio_file = \"temp\"\n        self.file_extension = \"wav\"\n        self.new_audio_dir = \"cache\"\n        os.makedirs(self.new_audio_dir, exist_ok=True)\n\n    def generate_audio(self, text, file_name_no_ext=None):\n        file_name = self.generate_cache_file_name(file_name_no_ext, self.file_extension)\n        env = os.environ.copy()\n        env[\"AIKO_SPEECH_TEXT\"] = text\n        env[\"AIKO_SPEECH_FILE\"] = os.path.abspath(file_name)\n        script = \"\"\"Add-Type -AssemblyName System.Speech\n$s = New-Object System.Speech.Synthesis.SpeechSynthesizer\ntry {\n  $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Gender -eq 'Female' -and $_.VoiceInfo.Culture.Name -like 'en-*' } | Select-Object -First 1\n  if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }\n  $s.SetOutputToWaveFile($env:AIKO_SPEECH_FILE)\n  $s.Speak($env:AIKO_SPEECH_TEXT)\n} finally { $s.Dispose() }\n\"\"\"\n        try:\n            subprocess.run([\"powershell.exe\", \"-NoProfile\", \"-NonInteractive\", \"-Command\", script], env=env, check=True, capture_output=True, timeout=120, creationflags=getattr(subprocess, \"CREATE_NO_WINDOW\", 0))\n            return file_name\n        except Exception as e:\n            logger.error(f\"Local Windows speech failed: {e}\")\n            return None\n","utf8");
+}
+
 async function startBackend() {
   if (backendProcess && !backendProcess.killed) return;
   const uv = await findUv();
   if (!uv) throw new Error("uv is missing. Please run setup again.");
   await ensureLocalAI();
+  await repairConfiguration();
   send("setup-state", { state: "starting", message: "Starting Aiko…" });
-  backendProcess = spawn(uv, ["run", "run_server.py"], { cwd: BACKEND_DIR, windowsHide: true });
+  backendProcess = spawn(uv, ["run", "--no-sync", "run_server.py"], { cwd: BACKEND_DIR, windowsHide: true });
   backendProcess.stdout.on("data", data => send("setup-log", data.toString()));
   backendProcess.stderr.on("data", data => send("setup-log", data.toString()));
   backendProcess.on("close", code => {
@@ -270,7 +288,7 @@ app.whenReady().then(async () => {
 });
 app.on("before-quit", () => {
   shuttingDown = true;
-  if (backendProcess && !backendProcess.killed) backendProcess.kill();
+  if (backendProcess && !backendProcess.killed) { require("node:child_process").spawnSync("taskkill.exe", ["/PID", String(backendProcess.pid), "/T", "/F"], {windowsHide:true}); }
 });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
