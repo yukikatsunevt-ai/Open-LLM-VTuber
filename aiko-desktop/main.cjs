@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog, desktopCapturer } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -204,15 +204,17 @@ async function ensureLocalAI() {
   send("setup-progress",{label:"Testing Aiko's local AI",percent:99});
   const test=await localRequest("/api/chat",{model:MODEL,messages:[{role:"user",content:"Reply with OK."}],stream:false,options:{num_predict:12}},180000);
   if(!test.message?.content) throw new Error("Local AI returned no text.");
+  activeModel=MODEL;
   try {
-    const tags = await localRequest("/api/tags");
-    if (!tags.models?.some(m => m.name === VISION_MODEL)) {
-      send("setup-progress", {label:"Downloading optional vision model (6 GB)",percent:0});
-      await localRequest("/api/pull", {model:VISION_MODEL,stream:false}, 3600000);
-    }
-    const test = await localRequest("/api/chat",{model:VISION_MODEL,messages:[{role:"user",content:"Reply OK"}],stream:false,options:{num_predict:8}},180000);
-    if(test.message?.content) activeModel=VISION_MODEL;
-  } catch(e) { send("setup-log","Vision unavailable; keeping text model: "+e.message); }
+    const tags=await localRequest("/api/tags");
+    if(tags.models?.some(m=>m.name===VISION_MODEL || m.model===VISION_MODEL)){
+      const image=require("electron").nativeImage.createFromBitmap(Buffer.from([0,0,255,255,0,0,255,255,0,0,255,255,0,0,255,255]),{width:2,height:2}).resize({width:224,height:224}).toPNG().toString("base64");
+      const test=await localRequest("/api/chat",{model:VISION_MODEL,messages:[{role:"user",content:"What color is this image? Reply with the color.",images:[image]}],stream:false,options:{num_predict:32}},180000);
+      if(/red/i.test(test.message?.content||"")) activeModel=VISION_MODEL;
+      else send("setup-log","Vision image test did not identify red; retaining text model.");
+    } else send("setup-log","Optional vision model not installed; text remains available.");
+  } catch(e){send("setup-log","Vision test failed; retaining text model: "+e.message);}
+
   const cfg=path.join(BACKEND_DIR,"conf.yaml");
   let yaml=fs.readFileSync(cfg,"utf8");
   if(!fs.existsSync(cfg+".pre-local.bak")) fs.copyFileSync(cfg,cfg+".pre-local.bak");
@@ -327,6 +329,14 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true
     }
+  });
+  mainWindow.webContents.session.setDisplayMediaRequestHandler(async (request,callback)=>{
+    try {
+      if(request.securityOrigin !== "http://127.0.0.1:"+BACKEND_PORT || !request.userGesture) return callback({});
+      const sources=await desktopCapturer.getSources({types:["window","screen"],thumbnailSize:{width:0,height:0}});
+      const selected=await dialog.showMessageBox(mainWindow,{type:"question",title:"Share with Aiko",message:"Choose a screen or window to share",buttons:["Cancel",...sources.map(s=>s.name)],cancelId:0,defaultId:0});
+      callback(selected.response>0?{video:sources[selected.response-1]}:{});
+    } catch(e){send("setup-log","Screen capture failed: "+e.message);callback({});}
   });
   mainWindow.on("page-title-updated", e => e.preventDefault());
   Menu.setApplicationMenu(Menu.buildFromTemplate([{label:"Aiko",submenu:[{label:"Voice Studio",click:openVoiceStudio},{label:"Open diagnostics",click:()=>shell.openPath(app.getPath("userData"))},{role:"quit"}]}]));
