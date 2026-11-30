@@ -3,6 +3,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const https = require("node:https");
+const net = require("node:net");
 
 const APP_VERSION = app.getVersion();
 const BACKEND_DIR = path.join(app.getPath("userData"), "backend");
@@ -139,12 +140,29 @@ async function installBackend() {
   }
 }
 
-async function waitForBackend(timeoutMs = 180000) {
+function checkBackendPort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", error => {
+      reject(error.code === "EADDRINUSE"
+        ? new Error("Aiko's port is already in use. Close all Aiko windows and restart Windows, then open Aiko once.")
+        : error);
+    });
+    server.listen(BACKEND_PORT, "127.0.0.1", () => server.close(resolve));
+  });
+}
+
+async function waitForBackend(process, timeoutMs = 180000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
+    if (backendProcess !== process || process.exitCode !== null) {
+      throw new Error("Aiko's AI engine exited during startup. Check Setup details for the error.");
+    }
     try {
-      const response = await fetch("http://127.0.0.1:" + BACKEND_PORT + "/");
-      if (response.ok || response.status < 500) return true;
+      const response = await fetch("http://127.0.0.1:" + BACKEND_PORT + "/", {
+        signal: AbortSignal.timeout(1500)
+      });
+      if (response.ok && backendProcess === process && process.exitCode === null) return;
     } catch (_) {}
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
@@ -297,7 +315,7 @@ async function repairConfiguration() {
   });
   const target=path.join(BACKEND_DIR,"src","open_llm_vtuber","tts","edge_tts.py");
   if(!fs.existsSync(target+".original")) fs.copyFileSync(target,target+".original");
-  fs.writeFileSync(target,"import os\nimport subprocess\nimport threading\nimport wave\nimport pathlib\nimport json\nimport numpy as np\nimport soundfile as sf\n\n_lock = threading.Lock()\n_pipeline = None\nfrom loguru import logger\nfrom .tts_interface import TTSInterface\n\nclass TTSEngine(TTSInterface):\n    def __init__(self, voice=\"en-US-AvaMultilingualNeural\"):\n        self.voice = voice\n        self.temp_audio_file = \"temp\"\n        self.file_extension = \"wav\"\n        self.new_audio_dir = \"cache\"\n        os.makedirs(self.new_audio_dir, exist_ok=True)\n\n    def generate_audio(self, text, file_name_no_ext=None):\n        file_name = self.generate_cache_file_name(file_name_no_ext, self.file_extension)\n        global _pipeline\n        try:\n            with _lock:\n                settings_path = pathlib.Path(\"aiko-voice.json\")\n                settings = json.loads(settings_path.read_text(encoding=\"utf-8\")) if settings_path.exists() else {}\n                voice = settings.get(\"voice\", \"af_aoede\")\n                if voice not in {\"af_heart\", \"af_bella\", \"af_nicole\", \"af_sky\", \"af_aoede\"}:\n                    voice = \"af_heart\"\n                speed = max(0.75, min(1.25, float(settings.get(\"speed\", 1.05))))\n                if _pipeline is None:\n                    from kokoro import KPipeline\n                    _pipeline = KPipeline(lang_code=\"a\", device=\"cpu\", repo_id=\"hexgrad/Kokoro-82M\")\n                chunks = [np.asarray(audio) for _, _, audio in _pipeline(text, voice=voice, speed=speed) if audio is not None]\n                if not chunks: raise RuntimeError(\"Kokoro returned no audio\")\n                audio = np.concatenate(chunks)\n                pitch = max(-6, min(6, float(settings.get(\"pitch\", -3)))) if settings.get(\"mode\", \"custom\") == \"custom\" else 0\n                if pitch:\n                    from scipy.signal import resample_poly\n                    from fractions import Fraction\n                    ratio = Fraction(2 ** (-pitch / 12)).limit_denominator(100)\n                    audio = resample_poly(audio, ratio.numerator, ratio.denominator)\n                sf.write(file_name, audio, 24000, subtype=\"PCM_16\")\n                with wave.open(file_name, \"rb\") as wav:\n                    if wav.getnframes() == 0: raise RuntimeError(\"Empty WAV\")\n                logger.info(\"Aiko Kokoro speech generated\")\n                return file_name\n        except Exception as e:\n            logger.warning(f\"Kokoro unavailable, using Windows speech: {e}\")\n        env = os.environ.copy()\n        env[\"AIKO_SPEECH_TEXT\"] = text\n        env[\"AIKO_SPEECH_FILE\"] = os.path.abspath(file_name)\n        script = \"\"\"Add-Type -AssemblyName System.Speech\n$s = New-Object System.Speech.Synthesis.SpeechSynthesizer\ntry {\n  $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Gender -eq 'Female' -and $_.VoiceInfo.Culture.Name -like 'en-*' } | Select-Object -First 1\n  if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }\n  $s.SetOutputToWaveFile($env:AIKO_SPEECH_FILE)\n  $s.Speak($env:AIKO_SPEECH_TEXT)\n} finally { $s.Dispose() }\n\"\"\"\n        try:\n            subprocess.run([\"powershell.exe\", \"-NoProfile\", \"-NonInteractive\", \"-Command\", script], env=env, check=True, capture_output=True, timeout=120, creationflags=getattr(subprocess, \"CREATE_NO_WINDOW\", 0))\n            with wave.open(file_name, \"rb\") as wav:\n                if wav.getnframes() == 0: raise RuntimeError(\"Empty fallback WAV\")\n            return file_name\n        except Exception as e:\n            logger.error(f\"Local Windows speech failed: {e}\")\n            return None\n","utf8");
+  fs.writeFileSync(target,"import os\nimport subprocess\nimport threading\nimport wave\nimport pathlib\nimport json\nimport numpy as np\nimport soundfile as sf\n\n_lock = threading.Lock()\n_pipeline = None\nfrom loguru import logger\nfrom .tts_interface import TTSInterface\n\nclass TTSEngine(TTSInterface):\n    aiko_local_voice = True\n\n    def __init__(self, voice=\"en-US-AvaMultilingualNeural\"):\n        self.voice = voice\n        self.temp_audio_file = \"temp\"\n        self.file_extension = \"wav\"\n        self.new_audio_dir = \"cache\"\n        os.makedirs(self.new_audio_dir, exist_ok=True)\n\n    def generate_audio(self, text, file_name_no_ext=None):\n        file_name = self.generate_cache_file_name(file_name_no_ext, self.file_extension)\n        global _pipeline\n        try:\n            with _lock:\n                settings_path = pathlib.Path(\"aiko-voice.json\")\n                settings = json.loads(settings_path.read_text(encoding=\"utf-8\")) if settings_path.exists() else {}\n                voice = settings.get(\"voice\", \"af_aoede\")\n                if voice not in {\"af_heart\", \"af_bella\", \"af_nicole\", \"af_sky\", \"af_aoede\"}:\n                    voice = \"af_heart\"\n                speed = max(0.75, min(1.25, float(settings.get(\"speed\", 1.05))))\n                if _pipeline is None:\n                    from kokoro import KPipeline\n                    _pipeline = KPipeline(lang_code=\"a\", device=\"cpu\", repo_id=\"hexgrad/Kokoro-82M\")\n                chunks = [np.asarray(audio) for _, _, audio in _pipeline(text, voice=voice, speed=speed) if audio is not None]\n                if not chunks: raise RuntimeError(\"Kokoro returned no audio\")\n                audio = np.concatenate(chunks)\n                pitch = max(-6, min(6, float(settings.get(\"pitch\", -3)))) if settings.get(\"mode\", \"custom\") == \"custom\" else 0\n                if pitch:\n                    from scipy.signal import resample_poly\n                    from fractions import Fraction\n                    ratio = Fraction(2 ** (-pitch / 12)).limit_denominator(100)\n                    audio = resample_poly(audio, ratio.numerator, ratio.denominator)\n                sf.write(file_name, audio, 24000, subtype=\"PCM_16\")\n                with wave.open(file_name, \"rb\") as wav:\n                    if wav.getnframes() == 0: raise RuntimeError(\"Empty WAV\")\n                logger.info(\"Aiko Kokoro speech generated\")\n                return file_name\n        except Exception as e:\n            logger.warning(f\"Kokoro unavailable, using Windows speech: {e}\")\n        env = os.environ.copy()\n        env[\"AIKO_SPEECH_TEXT\"] = text\n        env[\"AIKO_SPEECH_FILE\"] = os.path.abspath(file_name)\n        script = \"\"\"Add-Type -AssemblyName System.Speech\n$s = New-Object System.Speech.Synthesis.SpeechSynthesizer\ntry {\n  $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Gender -eq 'Female' -and $_.VoiceInfo.Culture.Name -like 'en-*' } | Select-Object -First 1\n  if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }\n  $s.SetOutputToWaveFile($env:AIKO_SPEECH_FILE)\n  $s.Speak($env:AIKO_SPEECH_TEXT)\n} finally { $s.Dispose() }\n\"\"\"\n        try:\n            subprocess.run([\"powershell.exe\", \"-NoProfile\", \"-NonInteractive\", \"-Command\", script], env=env, check=True, capture_output=True, timeout=120, creationflags=getattr(subprocess, \"CREATE_NO_WINDOW\", 0))\n            with wave.open(file_name, \"rb\") as wav:\n                if wav.getnframes() == 0: raise RuntimeError(\"Empty fallback WAV\")\n            return file_name\n        except Exception as e:\n            logger.error(f\"Local Windows speech failed: {e}\")\n            return None\n","utf8");
   const voiceSettings = path.join(BACKEND_DIR,"aiko-voice.json");
   if (!fs.existsSync(voiceSettings)) fs.writeFileSync(voiceSettings, JSON.stringify({name:"Aiko",mode:"custom",voice:"af_aoede",speed:1.05,pitch:-3}));
   try {
@@ -324,17 +342,34 @@ async function startBackend() {
   if (backendProcess && !backendProcess.killed) return;
   const uv = await findUv();
   if (!uv) throw new Error("uv is missing. Please run setup again.");
+  await checkBackendPort();
   await ensureLocalAI();
+  send("setup-progress", { label: "Preparing Aiko's local voice", percent: 99 });
   await repairConfiguration();
+  await checkBackendPort();
   send("setup-state", { state: "starting", message: "Starting Aiko…" });
-  backendProcess = spawn(uv, ["run", "--no-sync", "run_server.py"], { cwd: BACKEND_DIR, windowsHide: true });
+  const python = path.join(BACKEND_DIR, ".venv", "Scripts", "python.exe");
+  const bootstrap = `
+import runpy
+from src.open_llm_vtuber.tts.edge_tts import TTSEngine
+if not TTSEngine.aiko_local_voice:
+    raise RuntimeError("Aiko local voice repair did not load")
+print("Aiko local voice engine loaded", flush=True)
+runpy.run_path("run_server.py", run_name="__main__")
+`;
+  const child = spawn(python, ["-c", bootstrap], { cwd: BACKEND_DIR, windowsHide: true });
+  backendProcess = child;
+  child.on("error", error => {
+    send("setup-log", error.message);
+    if (backendProcess === child) backendProcess = null;
+  });
   backendProcess.stdout.on("data", data => send("setup-log", data.toString()));
   backendProcess.stderr.on("data", data => send("setup-log", data.toString()));
   backendProcess.on("close", code => {
     backendProcess = null;
     if (!shuttingDown) send("setup-state", { state: "stopped", message: "Aiko's AI engine stopped (code " + code + ")." });
   });
-  await waitForBackend();
+  await waitForBackend(child);
   send("setup-state", { state: "connected", message: "Aiko is online." });
   if (mainWindow && !mainWindow.isDestroyed()) await mainWindow.loadURL("http://127.0.0.1:" + BACKEND_PORT);
 }
@@ -420,7 +455,15 @@ ipcMain.handle("aiko:install", () => installBackend());
 ipcMain.handle("aiko:launch", () => startBackend());
 ipcMain.handle("aiko:open-docs", () => shell.openExternal("https://open-llm-vtuber.github.io/docs/quick-start"));
 
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on("second-instance", () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
+
 app.whenReady().then(async () => {
+  if (!app.hasSingleInstanceLock()) return;
   createWindow();
   const installed = fs.existsSync(path.join(BACKEND_DIR, "run_server.py"));
   if (installed) {
