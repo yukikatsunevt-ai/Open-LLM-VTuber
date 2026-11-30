@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, Menu } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -278,6 +278,40 @@ async function startBackend() {
   if (mainWindow && !mainWindow.isDestroyed()) await mainWindow.loadURL("http://127.0.0.1:" + BACKEND_PORT);
 }
 
+let voiceWindow;
+function openVoiceStudio() {
+  if (voiceWindow && !voiceWindow.isDestroyed()) { voiceWindow.focus(); return; }
+  voiceWindow = new BrowserWindow({width:540,height:620,title:"Aiko Voice Studio",parent:mainWindow,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  const server = require("node:http").createServer(async (req,res)=>{
+    const reply=(status,data,type="application/json")=>{res.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store"});res.end(data);};
+    const settings=path.join(BACKEND_DIR,"aiko-voice.json");
+    const defaults={name:"Aiko",mode:"custom",voice:"af_aoede",speed:1.05,pitch:-3};
+    if(req.url!=="/"+token && req.url!=="/"+token+"/settings" && req.url!=="/"+token+"/preview") return reply(404,"Not found","text/plain");
+    try {
+      if(req.method==="GET" && req.url.endsWith("/settings")) return reply(200,JSON.stringify(fs.existsSync(settings)?JSON.parse(fs.readFileSync(settings,"utf8")):defaults));
+      if(req.method==="POST"){
+        let raw="";for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,"{}");}
+        const v=JSON.parse(raw);
+        const config={name:String(v.name||"Aiko").slice(0,50),mode:v.mode==="simple"?"simple":"custom",voice:["af_heart","af_bella","af_nicole","af_sky","af_aoede"].includes(v.voice)?v.voice:"af_aoede",speed:Math.max(.75,Math.min(1.25,Number(v.speed)||1)),pitch:Math.max(-6,Math.min(6,Number(v.pitch)||0))};
+        if(req.url.endsWith("/settings")) {fs.writeFileSync(settings,JSON.stringify(config));return reply(200,"{}");}
+        const python=path.join(BACKEND_DIR,".venv","Scripts","python.exe");
+        const out=path.join(app.getPath("temp"),"aiko-preview-"+require("node:crypto").randomUUID()+".wav");
+        const code="import sys, shutil; from src.open_llm_vtuber.tts.edge_tts import TTSEngine; p=TTSEngine().generate_audio('Hey Yuki! Aiko here. Ready for a little chaos?'); assert p; shutil.copyfile(p,sys.argv[1])";
+        try {
+          await new Promise((resolve,reject)=>{const p=spawn(python,["-c",code,out],{cwd:BACKEND_DIR,windowsHide:true});p.stderr.on("data",d=>send("setup-log",d.toString()));p.on("error",reject);p.on("close",c=>c===0?resolve():reject(new Error("Preview failed: "+c)));});
+          return reply(200,fs.readFileSync(out),"audio/wav");
+        } finally {fs.rmSync(out,{force:true});}
+      }
+      if(req.method!=="GET")return reply(405,"{}");
+      reply(200,VOICE_HTML,"text/html; charset=utf-8");
+    } catch(e){reply(500,JSON.stringify({error:e.message}));}
+  });
+  const token=require("node:crypto").randomBytes(24).toString("hex");
+  server.listen(0,"127.0.0.1",()=>voiceWindow.loadURL("http://127.0.0.1:"+server.address().port+"/"+token));
+  voiceWindow.webContents.setWindowOpenHandler(()=>({action:"deny"}));
+  voiceWindow.on("closed",()=>{server.close();voiceWindow=null;});
+}
+const VOICE_HTML = "<!doctype html><html><meta charset=\"utf-8\"><title>Aiko Voice Studio</title><style>body{font:16px system-ui;background:#181725;color:#eee;padding:24px}label{display:block;margin:18px 0 6px}input,select,button{font:inherit;padding:8px}input[type=range]{width:95%}button{margin:12px 8px 0 0}small{color:#bbb}</style><h1>Voice Studio</h1><label>Profile name</label><input id=\"name\"><label>Mode</label><select id=\"mode\"><option>custom</option><option>simple</option></select><label>Voice</label><select id=\"voice\"><option>af_aoede</option><option>af_heart</option><option>af_bella</option><option>af_nicole</option><option>af_sky</option></select><label>Speed <span id=\"sv\"></span></label><input id=\"speed\" type=\"range\" min=\".75\" max=\"1.25\" step=\".05\"><label>Pitch <span id=\"pv\"></span></label><input id=\"pitch\" type=\"range\" min=\"-6\" max=\"6\" step=\"1\"><small>Pitch currently changes duration too.</small><br><button id=\"save\">Save profile</button><button id=\"preview\">Save and preview</button><p id=\"status\" role=\"status\"></p><audio id=\"audio\" controls></audio><script>const $=id=>document.getElementById(id);const fields=[\"name\",\"mode\",\"voice\",\"speed\",\"pitch\"];const values=()=>Object.fromEntries(fields.map(k=>[k,$(k).value]));function refresh(){$(\"sv\").textContent=$(\"speed\").value+\"x\";$(\"pv\").textContent=$(\"pitch\").value;$(\"pitch\").disabled=$(\"mode\").value===\"simple\"}fields.forEach(k=>$(k).oninput=refresh);fetch(location.pathname+\"/settings\").then(r=>r.json()).then(v=>{fields.forEach(k=>$(k).value=v[k]??\"\");refresh()});async function save(){const r=await fetch(location.pathname+\"/settings\",{method:\"POST\",body:JSON.stringify(values())});if(!r.ok)throw Error(\"Save failed\");$(\"status\").textContent=\"Saved\"}$(\"save\").onclick=()=>save().catch(e=>$(\"status\").textContent=e.message);$(\"preview\").onclick=async()=>{const b=$(\"preview\");b.disabled=true;try{await save();$(\"status\").textContent=\"Generating preview; first use may download model files.\";const r=await fetch(location.pathname+\"/preview\",{method:\"POST\",body:JSON.stringify(values())});if(!r.ok)throw Error(await r.text());if($(\"audio\").src)URL.revokeObjectURL($(\"audio\").src);$(\"audio\").src=URL.createObjectURL(await r.blob());$(\"status\").textContent=\"Preview ready\";await $(\"audio\").play()}catch(e){$(\"status\").textContent=e.message}finally{b.disabled=false}};</script></html>";
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 920,
@@ -295,6 +329,8 @@ function createWindow() {
     }
   });
   mainWindow.on("page-title-updated", e => e.preventDefault());
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{label:"Aiko",submenu:[{label:"Voice Studio",click:openVoiceStudio},{label:"Open diagnostics",click:()=>shell.openPath(app.getPath("userData"))},{role:"quit"}]}]));
+  mainWindow.setAutoHideMenuBar(false);
   mainWindow.loadFile(path.join(__dirname, "index.html"));
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);
