@@ -353,10 +353,27 @@ async function startBackend() {
   const python = path.join(BACKEND_DIR, ".venv", "Scripts", "python.exe");
   const bootstrap = `
 import runpy
+from pathlib import Path
 from src.open_llm_vtuber.tts.edge_tts import TTSEngine
 if not TTSEngine.aiko_local_voice:
     raise RuntimeError("Aiko local voice repair did not load")
 print("Aiko local voice engine loaded", flush=True)
+
+# The installed backend comes from the pinned upstream archive, separately
+# from the desktop installer. Apply the display-only change before it loads.
+transformers = Path("src/open_llm_vtuber/agent/transformers.py")
+source = transformers.read_text(encoding="utf-8")
+original = "                    text = sentence.text"
+filtered = (
+    "                    text = __import__('re').sub("
+    "r'\\\\[(?:neutral|anger|disgust|fear|joy|smirk|sadness|surprise)\\\\]', "
+    "'', sentence.text, flags=__import__('re').IGNORECASE).strip()"
+)
+if original in source.splitlines():
+    updated = source.replace(original + "\\n", filtered + "\\n", 1)
+    temporary = transformers.with_suffix(".py.tmp")
+    temporary.write_text(updated, encoding="utf-8")
+    temporary.replace(transformers)
 runpy.run_path("run_server.py", run_name="__main__")
 `;
   const child = spawn(python, ["-c", bootstrap], { cwd: BACKEND_DIR, windowsHide: true });
