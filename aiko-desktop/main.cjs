@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Menu, dialog, desktopCapturer } = require("electron");
+const { app, BrowserWindow, screen, ipcMain, shell, Menu, dialog, desktopCapturer } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -482,6 +482,98 @@ async function manageAvatar(importing) {
   }
 }
 
+const BACKEND_ORIGIN = "http://127.0.0.1:" + BACKEND_PORT;
+let petView = "window";
+let regularBounds;
+let regularMaximized = false;
+
+function isChatOpen() {
+  return mainWindow && !mainWindow.isDestroyed()
+    && mainWindow.webContents.getURL().startsWith(BACKEND_ORIGIN + "/");
+}
+
+function applyPetChatVisibility() {
+  if (!isChatOpen() || petView === "window") return;
+  const method = petView === "avatar" ? "close" : "open";
+  mainWindow.webContents.executeJavaScript("window.inputSubtitle?." + method + "()")
+    .catch(error => send("setup-log", "Pet chat toggle: " + error.message));
+}
+
+function changePetView(view) {
+  if (!isChatOpen()) {
+    dialog.showMessageBox(mainWindow, { message: "Wait for Aiko chat to open before using Pet Mode." });
+    return;
+  }
+  const wasPet = petView !== "window";
+  petView = view;
+  if (view === "window") {
+    if (!wasPet) return;
+    mainWindow.setAlwaysOnTop(false);
+    mainWindow.setMinimumSize(760, 560);
+    if (regularBounds) mainWindow.setBounds(regularBounds);
+    if (regularMaximized) mainWindow.maximize();
+    mainWindow.webContents.send("mode-changed", "window");
+    return;
+  }
+  if (!wasPet) {
+    regularBounds = mainWindow.getNormalBounds();
+    regularMaximized = mainWindow.isMaximized();
+    if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
+    if (regularMaximized) mainWindow.unmaximize();
+    const { workArea } = screen.getDisplayMatching(regularBounds);
+    const width = Math.min(390, workArea.width);
+    const height = Math.min(540, workArea.height);
+    mainWindow.setMinimumSize(300, 320);
+    mainWindow.setBounds({
+      x: workArea.x + workArea.width - width,
+      y: workArea.y + workArea.height - height,
+      width,
+      height
+    });
+    mainWindow.setAlwaysOnTop(true);
+    mainWindow.webContents.send("mode-changed", "pet");
+  }
+  applyPetChatVisibility();
+}
+
+function petMenuItems() {
+  return [
+    { label: "Avatar only", click: () => changePetView("avatar") },
+    { label: "Avatar + chat", click: () => changePetView("chat") },
+    { label: "Show chat / Hide chat", click: () => changePetView(petView === "chat" ? "avatar" : "chat") },
+    { label: "Return to main window", click: () => changePetView("window") }
+  ];
+}
+
+function isPetSender(event) {
+  return isChatOpen() && event.sender === mainWindow.webContents
+    && event.senderFrame === mainWindow.webContents.mainFrame;
+}
+
+ipcMain.on("aiko:window-action", (event, action) => {
+  if (!isPetSender(event)) return;
+  switch (action) {
+    case "window-minimize": mainWindow.minimize(); break;
+    case "window-maximize":
+      if (mainWindow.isMaximized()) mainWindow.unmaximize();
+      else mainWindow.maximize();
+      break;
+    case "window-unfullscreen": mainWindow.setFullScreen(false); break;
+    case "window-close": mainWindow.close(); break;
+  }
+});
+
+ipcMain.on("aiko:pet-mode", (event, mode) => {
+  if (!isPetSender(event)) return;
+  if (mode === "window" || mode === "pet") changePetView(mode === "pet" ? "chat" : "window");
+});
+ipcMain.on("aiko:pet-rendered", event => {
+  if (isPetSender(event)) applyPetChatVisibility();
+});
+ipcMain.on("aiko:pet-menu", event => {
+  if (isPetSender(event)) Menu.buildFromTemplate(petMenuItems()).popup({ window: mainWindow });
+});
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 920,
@@ -507,7 +599,12 @@ function createWindow() {
     } catch(e){send("setup-log","Screen capture failed: "+e.message);callback({});}
   });
   mainWindow.on("page-title-updated", e => e.preventDefault());
+  mainWindow.on("maximize", () => send("window-maximized-change", true));
+  mainWindow.on("unmaximize", () => send("window-maximized-change", false));
+  mainWindow.on("enter-full-screen", () => send("window-fullscreen-change", true));
+  mainWindow.on("leave-full-screen", () => send("window-fullscreen-change", false));
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "Aiko", submenu: [
+    { label: "Pet Mode", submenu: petMenuItems() },
     { label: "Voice Studio", click: openVoiceStudio },
     { label: "Import Live2D Model", accelerator: "CommandOrControl+Shift+I", click: () => manageAvatar(true) },
     { label: "Choose Live2D Model", click: () => manageAvatar(false) },
