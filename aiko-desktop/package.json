@@ -1,6 +1,6 @@
 {
   "name": "aiko-desktop",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "description": "Aiko AI VTuber streaming co-host for Windows",
   "main": "main.cjs",
@@ -49,6 +49,10 @@
       {
         "from": "runtime/backend-source",
         "to": "backend-source"
+      },
+      {
+        "from": "../characters/aiko.yaml",
+        "to": "aiko-persona.yaml"
       }
     ]
   }
