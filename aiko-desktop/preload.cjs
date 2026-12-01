@@ -12,25 +12,43 @@ contextBridge.exposeInMainWorld("aiko", {
 
 // The bundled renderer uses this narrow bridge for its native Pet Mode.
 if (location.origin === "http://127.0.0.1:12393") {
-  function addVoiceStudioButton() {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "Voice Studio";
-    button.title = "Open Aiko's voice settings and preview";
-    Object.assign(button.style, {
+  function addDesktopControls() {
+    const controls = document.createElement("div");
+    Object.assign(controls.style, {
       position: "fixed", top: "42px", right: "12px", zIndex: "1000",
-      padding: "6px 12px", border: "1px solid #a29ac8", borderRadius: "8px",
-      background: "#26213a", color: "#fff", font: "600 13px system-ui", cursor: "pointer"
+      display: "flex", flexWrap: "wrap", justifyContent: "end", gap: "6px"
     });
-    button.addEventListener("click", () => ipcRenderer.send("aiko:open-voice-studio"));
-    ipcRenderer.on("mode-changed", (_event, mode) => { button.hidden = mode === "pet"; });
-    document.body.appendChild(button);
+    const actions = [
+      ["Voice Studio", () => ipcRenderer.send("aiko:open-voice-studio")],
+      ["Import Model", () => ipcRenderer.send("aiko:avatar", "import")],
+      ["Choose Model", () => ipcRenderer.send("aiko:avatar", "choose")],
+      ["Screen Snapshot", () => ipcRenderer.invoke("aiko:inspect-screen")]
+    ];
+    for (const [label, action] of actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      Object.assign(button.style, {
+        padding: "6px 12px", border: "1px solid #a29ac8", borderRadius: "8px",
+        background: "#26213a", color: "#fff", font: "600 13px system-ui", cursor: "pointer"
+      });
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try { await action(); }
+        finally { button.disabled = false; }
+      });
+      controls.appendChild(button);
+    }
+    ipcRenderer.on("mode-changed", (_event, mode) => {
+      controls.style.display = mode === "pet" ? "none" : "flex";
+    });
+    document.body.appendChild(controls);
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", addVoiceStudioButton, { once: true });
+    document.addEventListener("DOMContentLoaded", addDesktopControls, { once: true });
   } else {
-    addVoiceStudioButton();
+    addDesktopControls();
   }
 
   const subscribers = new Map();

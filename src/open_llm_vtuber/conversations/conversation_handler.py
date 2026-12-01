@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 from collections.abc import Callable
 
 import numpy as np
@@ -69,7 +70,7 @@ async def handle_conversation_trigger(
         user_input = received_data_buffers[client_uid]
         received_data_buffers[client_uid] = np.array([])
 
-    images = data.get("images")
+    images = None if os.getenv("AIKO_TEXT_ONLY") == "1" else data.get("images")
     session_emoji = np.random.choice(EMOJI_LIST)
 
     group = chat_group_manager.get_client_group(client_uid)

@@ -398,7 +398,11 @@ if original in source.splitlines():
     temporary.replace(transformers)
 runpy.run_path("run_server.py", run_name="__main__")
 `;
-  const child = spawn(python, ["-c", bootstrap], { cwd: BACKEND_DIR, windowsHide: true });
+  const child = spawn(python, ["-c", bootstrap], {
+    cwd: BACKEND_DIR,
+    windowsHide: true,
+    env: { ...process.env, AIKO_TEXT_ONLY: activeModel === MODEL ? "1" : "0" }
+  });
   backendProcess = child;
   child.on("error", error => {
     send("setup-log", error.message);
@@ -571,6 +575,50 @@ function isPetSender(event) {
   return isChatOpen() && event.sender === mainWindow.webContents
     && event.senderFrame === mainWindow.webContents.mainFrame;
 }
+
+ipcMain.on("aiko:avatar", (event, action) => {
+  if (isPetSender(event) && (action === "import" || action === "choose")) {
+    manageAvatar(action === "import");
+  }
+});
+
+ipcMain.handle("aiko:inspect-screen", async event => {
+  if (!isPetSender(event)) return;
+  try {
+    if (activeModel !== VISION_MODEL) {
+      await installVisionModel();
+      return;
+    }
+    const sources = await desktopCapturer.getSources({
+      types: ["window", "screen"], thumbnailSize: { width: 1280, height: 720 }
+    });
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      title: "Ask Aiko about your screen",
+      message: "Choose a window or monitor for one snapshot.",
+      buttons: ["Cancel", ...sources.map(source => source.name)],
+      cancelId: 0,
+      defaultId: 0
+    });
+    if (response === 0) return;
+    const snapshot = sources[response - 1]?.thumbnail;
+    if (!snapshot || snapshot.isEmpty()) throw new Error("Windows returned an empty snapshot.");
+    const reply = await localRequest("/api/chat", {
+      model: VISION_MODEL,
+      stream: false,
+      messages: [{
+        role: "user",
+        content: "Briefly describe what you see in this screenshot.",
+        images: [snapshot.toJPEG(85).toString("base64")]
+      }]
+    }, 120000);
+    const message = reply.message?.content?.trim();
+    if (!message) throw new Error("Aiko received no description from the vision model.");
+    await dialog.showMessageBox(mainWindow, { title: "Aiko's screen description", message });
+  } catch (error) {
+    send("setup-log", "Screen snapshot failed: " + error.message);
+    dialog.showErrorBox("Aiko screen snapshot", error.message);
+  }
+});
 
 ipcMain.on("aiko:open-voice-studio", event => {
   if (isPetSender(event)) openVoiceStudio();
